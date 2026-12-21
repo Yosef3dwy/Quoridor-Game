@@ -1,0 +1,67 @@
+#ifndef QUORIDORBOARD_H
+#define QUORIDORBOARD_H
+
+#include <array>
+#include <vector>
+
+#include "Common/Move.h"
+#include "Common/Types.h"
+#include "Exceptions/QuoridorExceptions.h"
+
+class QuoridorBoard
+{
+public:
+    // Setup
+    QuoridorBoard();
+    void reset();
+
+    // Actions, throw InvalidMoveException
+    void movePawn(int row, int col);
+    void placeWall(Orientation o, int row, int col);
+    void applyMove(const Move &move);
+
+    // For search: same current state, no history
+    QuoridorBoard searchCopy() const;
+
+    // Queries
+    std::vector<Position> getValidMoves() const;
+    bool canPlaceWall(Orientation o, int row, int col) const;
+    Position getPawn(int player) const;
+    int getWallsLeft(int player) const;
+    std::vector<Wall> getWalls() const;
+    int getPathLength(int player) const;
+    int getCurrentPlayer() const;
+    int getWinner() const;
+
+    // Undo / redo
+    bool canUndo() const;
+    bool canRedo() const;
+    void undo();
+    void redo();
+
+private:
+    // true = blocked
+    using Grid = std::array<std::array<bool, 19>, 19>;
+
+    struct State
+    {
+        Grid grid;
+        std::array<Position, 2> pawns;
+        std::array<int, 2> wallsLeft;
+        std::vector<Wall> walls;
+        int currentPlayer;
+    };
+
+    // Helpers
+    static bool isOpen(const Grid &grid, const Position &from, const Position &to);
+    static std::array<Position, 3> wallSlots(Orientation o, int row, int col);
+    static bool isWallFree(const Grid &grid, Orientation o, int row, int col);
+    static int pathLength(const Grid &grid, const Position &start, int goalRow);
+    void saveState();
+
+    State state;
+    std::vector<State> undoStack;
+    std::vector<State> redoStack;
+};
+
+#endif

@@ -1,0 +1,39 @@
+#ifndef QTGAMEVIEW_H
+#define QTGAMEVIEW_H
+
+#include <QMainWindow>
+
+#include "View/IGameView.h"
+
+class GameScreen;
+class MenuScreen;
+class QStackedWidget;
+
+class QtGameView : public QMainWindow, public IGameView
+{
+    Q_OBJECT
+
+public:
+    QtGameView(QWidget *parent = nullptr);
+
+    void setListener(IViewListener *listener) override;
+    void showMenu() override;
+    void showGame() override;
+    void render(const GameViewState &state) override;
+    void showWallPreview(const Wall &wall, bool legal) override;
+    void clearWallPreview() override;
+    void showMessage(const std::string &text) override;
+    void showError(const std::string &text) override;
+    void announceWinner(int player) override;
+    void setInputEnabled(bool enabled) override;
+
+private:
+    void connectSignals();
+
+    IViewListener *listener;
+    QStackedWidget *stack;
+    MenuScreen *menu;
+    GameScreen *game;
+};
+
+#endif

@@ -1,0 +1,83 @@
+#include "Controller/GameController.h"
+
+using namespace std;
+
+GameController::GameController(QuoridorBoard &model, IGameView &view)
+    : model(model),
+      view(view),
+      settings{}
+{
+}
+
+void GameController::run()
+{
+    // TODO: call view.setListener(this), then show the menu
+}
+
+void GameController::onNewGame(const GameSettings &)
+{
+    // TODO: store the settings, reset the model, show the game screen and refresh
+    // TODO: create the AI, and move first if the human chose player 1
+}
+
+void GameController::onCellClicked(const Position &)
+{
+    // TODO: try to move the pawn there, show any error, refresh, announce a winner
+}
+
+void GameController::onWallHovered(const optional<Wall> &)
+{
+    // TODO: show a legal or illegal wall preview, or clear it when there is no wall
+}
+
+void GameController::onWallClicked(const Wall &)
+{
+    // TODO: try to place the wall, show any error, refresh
+}
+
+void GameController::onUndo()
+{
+    // TODO: undo in the model and refresh
+    // TODO: against the computer, step until it is the human's turn again
+}
+
+void GameController::onRedo()
+{
+    // TODO: redo in the model and refresh
+    // TODO: against the computer, step until it is the human's turn again
+}
+
+void GameController::onReset()
+{
+    // TODO: reset the model, clear the message and refresh
+}
+
+void GameController::onMainMenu()
+{
+    // TODO: show the menu screen
+}
+
+void GameController::refresh()
+{
+    // TODO: build a GameViewState from the model and pass it to view.render
+}
+
+unique_ptr<IAIPlayer> GameController::createAI(Difficulty)
+{
+    // TODO: Easy is GreedyAI, Medium is MinimaxAI with depth 3,
+    // Hard is AlphaBetaAI with 2000 ms
+    return nullptr;
+}
+
+bool GameController::isComputerTurn() const
+{
+    // TODO: game is against the computer, not over, and the current player is not humanPlayer
+    return false;
+}
+
+void GameController::playComputerTurn()
+{
+    // TODO: disable input, let the view repaint, call chooseMove, applyMove, refresh, enable input.
+    // A direct call freezes the window while the AI thinks; if it runs on another thread,
+    // ignore results that arrive after Reset or Menu
+}

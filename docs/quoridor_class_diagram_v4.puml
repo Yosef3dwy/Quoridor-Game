@@ -1,0 +1,284 @@
+@startuml quoridor_class_diagram_v4
+title Quoridor - MVC Class Diagram (C++17 / Qt 6)
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+package "Common (no Qt)" {
+  enum Orientation {
+    Horizontal
+    Vertical
+  }
+  class Position <<struct>> {
+    +row : int
+    +col : int
+    +operator==(other : Position) : bool
+  }
+  class Wall <<struct>> {
+    +orientation : Orientation
+    +row : int
+    +col : int
+    +operator==(other : Wall) : bool
+  }
+}
+
+package "Common: move (no Qt)" {
+  class Move <<struct>> {
+    +isWall : bool
+    +cell : Position
+    +wall : Wall
+  }
+}
+
+package "Model (no Qt)" {
+  class QuoridorBoard {
+    - state : State
+    - undoStack : vector<State>
+    - redoStack : vector<State>
+    __ setup __
+    +QuoridorBoard()
+    +reset() : void
+    __ actions, throw InvalidMoveException __
+    +movePawn(row : int, col : int) : void
+    +placeWall(o : Orientation, row : int, col : int) : void
+    +applyMove(move : Move) : void
+    __ for search (const) __
+    +searchCopy() : QuoridorBoard
+    __ queries (all const) __
+    +getValidMoves() : vector<Position>
+    +canPlaceWall(o : Orientation, row : int, col : int) : bool
+    +getPawn(player : int) : Position
+    +getWallsLeft(player : int) : int
+    +getWalls() : vector<Wall>
+    +getPathLength(player : int) : int
+    +getCurrentPlayer() : int
+    +getWinner() : int
+    __ undo / redo __
+    +canUndo() : bool
+    +canRedo() : bool
+    +undo() : void
+    +redo() : void
+    __ helpers __
+    - {static} isOpen(grid : Grid, from : Position, to : Position) : bool
+    - {static} wallSlots(o : Orientation, row : int, col : int) : array<Position, 3>
+    - {static} isWallFree(grid : Grid, o : Orientation, row : int, col : int) : bool
+    - {static} pathLength(grid : Grid, start : Position, goalRow : int) : int
+    - saveState() : void
+  }
+
+  class State <<struct, private>> {
+    +grid : Grid
+    +pawns : array<Position, 2>
+    +wallsLeft : array<int, 2>
+    +walls : vector<Wall>
+    +currentPlayer : int
+  }
+
+  class InvalidMoveException {
+    +InvalidMoveException(message : string)
+  }
+  class "std::runtime_error" as RuntimeError
+}
+
+package "View interface (no Qt)" {
+  enum Difficulty {
+    Easy
+    Medium
+    Hard
+  }
+  class GameSettings <<struct>> {
+    +vsComputer : bool
+    +difficulty : Difficulty
+    +humanPlayer : int
+  }
+  class GameViewState <<struct>> {
+    +pawns : array<Position, 2>
+    +wallsLeft : array<int, 2>
+    +walls : vector<Wall>
+    +validMoves : vector<Position>
+    +currentPlayer : int
+    +canUndo : bool
+    +canRedo : bool
+  }
+  interface IGameView {
+    +~IGameView()
+    +setListener(listener : IViewListener*) : void
+    +showMenu() : void
+    +showGame() : void
+    +render(state : GameViewState) : void
+    +showWallPreview(wall : Wall, legal : bool) : void
+    +clearWallPreview() : void
+    +showMessage(text : string) : void
+    +showError(text : string) : void
+    +announceWinner(player : int) : void
+    +setInputEnabled(enabled : bool) : void
+  }
+  interface IViewListener {
+    +~IViewListener()
+    +onNewGame(settings : GameSettings) : void
+    +onCellClicked(cell : Position) : void
+    +onWallHovered(wall : optional<Wall>) : void
+    +onWallClicked(wall : Wall) : void
+    +onUndo() : void
+    +onRedo() : void
+    +onReset() : void
+    +onMainMenu() : void
+  }
+}
+
+package "Qt View" {
+  class QtGameView <<QMainWindow>> {
+    - listener : IViewListener*
+    - stack : QStackedWidget*
+    - menu : MenuScreen*
+    - game : GameScreen*
+    +QtGameView(parent : QWidget*)
+    .. implements all of IGameView ..
+    - connectSignals() : void
+  }
+  class MenuScreen <<QWidget>> {
+    - modeBox : QComboBox*
+    - difficultyBox : QComboBox*
+    - sideBox : QComboBox*
+    - startButton : QPushButton*
+    +MenuScreen(parent : QWidget*)
+    .. signals ..
+    startRequested(settings : GameSettings)
+  }
+  class GameScreen <<QWidget>> {
+    - board : BoardWidget*
+    - playerLabels : array<QLabel*, 2>
+    - messageLabel : QLabel*
+    - undoButton : QPushButton*
+    - redoButton : QPushButton*
+    - resetButton : QPushButton*
+    - menuButton : QPushButton*
+    +GameScreen(parent : QWidget*)
+    +boardWidget() : BoardWidget*
+    +render(state : GameViewState) : void
+    +setMessage(text : QString, isError : bool) : void
+    +setInputEnabled(enabled : bool) : void
+    .. signals ..
+    undoRequested()
+    redoRequested()
+    resetRequested()
+    menuRequested()
+  }
+  class BoardWidget <<QWidget>> {
+    - state : GameViewState
+    - preview : optional<Wall>
+    - previewLegal : bool
+    - inputEnabled : bool
+    - hovered : optional<Wall>
+    +BoardWidget(parent : QWidget*)
+    +setState(state : GameViewState) : void
+    +setPreview(wall : optional<Wall>, legal : bool) : void
+    +setInputEnabled(enabled : bool) : void
+    # paintEvent(e : QPaintEvent*) : void
+    # mouseMoveEvent(e : QMouseEvent*) : void
+    # mousePressEvent(e : QMouseEvent*) : void
+    # leaveEvent(e : QEvent*) : void
+    - cellRect(cell : Position) : QRectF
+    - wallRect(wall : Wall) : QRectF
+    - cellAt(pixel : QPointF) : optional<Position>
+    - wallAt(pixel : QPointF) : optional<Wall>
+    .. signals ..
+    cellClicked(cell : Position)
+    wallHovered(wall : optional<Wall>)
+    wallClicked(wall : Wall)
+  }
+}
+
+package "Controller (empty skeleton)" {
+  class GameController {
+    - model : QuoridorBoard&
+    - view : IGameView&
+    - settings : GameSettings
+    +GameController(model : QuoridorBoard&, view : IGameView&)
+    +run() : void
+    .. implements all of IViewListener ..
+    - refresh() : void
+    - ai : unique_ptr<IAIPlayer>
+    - createAI(difficulty : Difficulty) : unique_ptr<IAIPlayer>
+    - isComputerTurn() : bool
+    - playComputerTurn() : void
+  }
+}
+
+package "AI (skeleton, no Qt)" {
+  interface IAIPlayer {
+    +~IAIPlayer()
+    +chooseMove(board : const QuoridorBoard&) : Move
+  }
+  class GreedyAI
+  class MinimaxAI {
+    - depth : int
+    - evaluator : Evaluator
+    +MinimaxAI(depth : int)
+    - minimax(board : const QuoridorBoard&, depth : int, player : int) : double
+  }
+  class AlphaBetaAI {
+    - timeLimitMs : int
+    - maxDepth : int
+    - evaluator : Evaluator
+    - deadline : steady_clock::time_point
+    +AlphaBetaAI(timeLimitMs : int, maxDepth : int)
+    - alphaBeta(board : const QuoridorBoard&, depth : int, alpha : double, beta : double, player : int) : double
+    - orderMoves(board : const QuoridorBoard&, moves : vector<Move>&) : void
+    - isTimeUp() : bool
+  }
+  class Evaluator {
+    +evaluate(board : const QuoridorBoard&, player : int) : double
+  }
+  class MoveGenerator <<utility>> {
+    +{static} legalMoves(board : const QuoridorBoard&) : vector<Move>
+  }
+}
+
+package "Tests (Qt Test)" {
+  class QuoridorBoardTest <<QObject>> {
+    one private slot per test case
+  }
+}
+
+RuntimeError <|-- InvalidMoveException
+QuoridorBoard *-- State
+QuoridorBoard ..> InvalidMoveException : throws
+
+GameController ..|> IViewListener
+GameController --> QuoridorBoard
+GameController --> IGameView
+IGameView ..> IViewListener : reports to
+IGameView ..> GameViewState : draws
+
+QtGameView ..|> IGameView
+QtGameView *-- MenuScreen
+QtGameView *-- GameScreen
+GameScreen *-- BoardWidget
+QuoridorBoardTest ..> QuoridorBoard : tests
+
+GreedyAI ..|> IAIPlayer
+MinimaxAI ..|> IAIPlayer
+AlphaBetaAI ..|> IAIPlayer
+GameController o-- "0..1" IAIPlayer : computer player
+IAIPlayer ..> QuoridorBoard : reads only
+IAIPlayer ..> Move : returns
+MinimaxAI *-- Evaluator
+AlphaBetaAI *-- Evaluator
+GreedyAI ..> MoveGenerator
+MinimaxAI ..> MoveGenerator
+AlphaBetaAI ..> MoveGenerator
+
+note right of QuoridorBoard
+  Cells are (row, col), 0..8. Walls are (row, col), 0..7.
+  Players are 0 and 1. getWinner() returns -1 if none.
+  Grid = array<array<bool, 19>, 19>, true = blocked
+
+    cell (r, c)          -> grid[2r+1][2c+1]
+    between cells a, b   -> grid[a.row+b.row+1][a.col+b.col+1]
+    Horizontal wall      -> row 2r+2, cols 2c+1 .. 2c+3
+    Vertical wall        -> col 2c+2, rows 2r+1 .. 2r+3
+    outer border         -> always true
+end note
+@enduml
