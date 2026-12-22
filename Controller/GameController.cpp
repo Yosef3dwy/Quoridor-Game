@@ -20,19 +20,73 @@ void GameController::onNewGame(const GameSettings &)
     // TODO: create the AI, and move first if the human chose player 1
 }
 
-void GameController::onCellClicked(const Position &)
+void GameController::onCellClicked(const Position &cell)
 {
-    // TODO: try to move the pawn there, show any error, refresh, announce a winner
+    if (model.getWinner() != -1 || isComputerTurn())
+        return;
+
+    try
+    {
+        model.movePawn(cell.row, cell.col);
+    }
+    catch (const InvalidMoveException &e)
+    {
+        view.showError(e.what());
+        return;
+    }
+
+    refresh();
+
+    int winner = model.getWinner();
+
+    if (winner != -1)
+    {
+        view.announceWinner(winner);
+        return;
+    }
+
+    if (isComputerTurn())
+        playComputerTurn();
 }
 
-void GameController::onWallHovered(const optional<Wall> &)
+void GameController::onWallHovered(const optional<Wall> &wall)
 {
-    // TODO: show a legal or illegal wall preview, or clear it when there is no wall
+    if (!wall.has_value() || model.getWinner() != -1 || isComputerTurn())
+    {
+        view.clearWallPreview();
+        return;
+    }
+
+    bool legal = model.canPlaceWall(
+        wall->orientation,
+        wall->row,
+        wall->col
+    );
+
+    view.showWallPreview(*wall, legal);
 }
 
-void GameController::onWallClicked(const Wall &)
+void GameController::onWallClicked(const Wall &wall)
 {
-    // TODO: try to place the wall, show any error, refresh
+    if (model.getWinner() != -1 || isComputerTurn())
+        return;
+
+    try
+    {
+        model.placeWall(wall.orientation, wall.row, wall.col);
+    }
+    catch (const InvalidMoveException &e)
+    {
+        view.showError(e.what());
+        return;
+    }
+
+    view.clearWallPreview();
+
+    refresh();
+
+    if (isComputerTurn())
+        playComputerTurn();
 }
 
 void GameController::onUndo()
