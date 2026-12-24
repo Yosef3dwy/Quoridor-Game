@@ -61,7 +61,7 @@ MenuScreen::MenuScreen(QWidget *parent)
         GameSettings settings;
         settings.vsComputer = this->modeBox->currentIndex() == 1;
         settings.difficulty = static_cast<Difficulty>(this->difficultyBox->currentIndex());
-        settings.humanPlayer = this->sideBox->currentIndex();
+        settings.humanPlayer = static_cast<Player>(this->sideBox->currentIndex());
         emit this->startRequested(settings);
     });
 }

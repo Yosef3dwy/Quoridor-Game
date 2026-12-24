@@ -12,7 +12,7 @@ public:
     Move chooseMove(const QuoridorBoard &board) override;
 
 private:
-    double minimax(const QuoridorBoard &board, int depth, int player);
+    double minimax(const QuoridorBoard &board, int depth, Player player);
 
     int depth;
     Evaluator evaluator;

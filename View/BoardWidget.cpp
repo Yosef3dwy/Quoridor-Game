@@ -91,7 +91,7 @@ void BoardWidget::paintEvent(QPaintEvent *)
     }
 
     // Valid moves of the current player
-    QColor moveColor = PLAYER_COLORS.at(this->state.currentPlayer);
+    QColor moveColor = PLAYER_COLORS.at(static_cast<int>(this->state.currentPlayer));
     moveColor.setAlpha(120);
     painter.setBrush(moveColor);
     for (const Position &move : this->state.validMoves)

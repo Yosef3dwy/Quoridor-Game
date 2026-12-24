@@ -8,6 +8,13 @@ enum class Orientation
     Vertical
 };
 
+// Bottom moves first and heads for row 0; Top heads for row 8
+enum class Player
+{
+    Bottom,
+    Top
+};
+
 // A (row, col) pair
 struct Position
 {

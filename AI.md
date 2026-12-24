@@ -78,7 +78,7 @@ TODO comments to include:
 - `createAI`: Easy is `GreedyAI`, Medium is `MinimaxAI` with depth 3, Hard is `AlphaBetaAI` with 2000 ms.
 - `isComputerTurn`: game is against the computer, not over, and the current player is not `humanPlayer`.
 - `playComputerTurn`: disable input, let the view repaint, call `chooseMove`, `applyMove`, refresh, enable input. A direct call freezes the window while the AI thinks; if it runs on another thread, ignore results that arrive after Reset or Menu.
-- `onNewGame`: create the AI, and move first if the human chose player 1.
+- `onNewGame`: create the AI, and move first if the human chose `Player::Top`.
 - `onUndo` / `onRedo`: against the computer, step until it is the human's turn again.
 
 ## Done means

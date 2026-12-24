@@ -15,7 +15,7 @@ public:
     Move chooseMove(const QuoridorBoard &board) override;
 
 private:
-    double alphaBeta(const QuoridorBoard &board, int depth, double alpha, double beta, int player);
+    double alphaBeta(const QuoridorBoard &board, int depth, double alpha, double beta, Player player);
     void orderMoves(const QuoridorBoard &board, std::vector<Move> &moves);
     bool isTimeUp() const;
 

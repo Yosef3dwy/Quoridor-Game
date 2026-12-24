@@ -33,12 +33,13 @@ GameScreen::GameScreen(QWidget *parent)
     sideLayout->setContentsMargins(0, 0, 0, 0);
 
     // Top player's panel goes above the bottom player's, like on the board
-    for (int player = 1; player >= 0; player--)
+    for (Player player : {Player::Top, Player::Bottom})
     {
-        QLabel *label = this->playerLabels.at(player);
+        const int index = static_cast<int>(player);
+        QLabel *label = this->playerLabels.at(index);
         label->setObjectName("playerPanel");
-        label->setProperty("player", player);
-        label->setText(PLAYER_NAMES.at(player));
+        label->setProperty("player", index);
+        label->setText(PLAYER_NAMES.at(index));
         sideLayout->addWidget(label);
     }
 
@@ -87,7 +88,7 @@ void GameScreen::render(const GameViewState &state)
     {
         QLabel *label = this->playerLabels.at(player);
         label->setText(QString("%1\nWalls left: %2").arg(PLAYER_NAMES.at(player)).arg(state.wallsLeft.at(player)));
-        label->setProperty("current", player == state.currentPlayer);
+        label->setProperty("current", player == static_cast<int>(state.currentPlayer));
 
         // Re-apply the stylesheet after changing a property
         label->style()->unpolish(label);

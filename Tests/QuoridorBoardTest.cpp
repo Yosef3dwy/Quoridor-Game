@@ -81,13 +81,13 @@ void QuoridorBoardTest::startPosition()
 {
     const QuoridorBoard board;
 
-    QVERIFY(board.getPawn(0) == (Position{8, 4}));
-    QVERIFY(board.getPawn(1) == (Position{0, 4}));
-    QCOMPARE(board.getCurrentPlayer(), 0);
-    QCOMPARE(board.getWallsLeft(0), 10);
-    QCOMPARE(board.getWallsLeft(1), 10);
+    QVERIFY(board.getPawn(Player::Bottom) == (Position{8, 4}));
+    QVERIFY(board.getPawn(Player::Top) == (Position{0, 4}));
+    QCOMPARE(board.getCurrentPlayer(), Player::Bottom);
+    QCOMPARE(board.getWallsLeft(Player::Bottom), 10);
+    QCOMPARE(board.getWallsLeft(Player::Top), 10);
     QVERIFY(board.getWalls().empty());
-    QCOMPARE(board.getWinner(), -1);
+    QVERIFY(!board.getWinner().has_value());
     QVERIFY(!board.canUndo());
     QVERIFY(!board.canRedo());
 }
@@ -102,8 +102,8 @@ void QuoridorBoardTest::normalMoves()
     QVERIFY(canMoveTo(board, 8, 5));
 
     board.movePawn(7, 4);
-    QVERIFY(board.getPawn(0) == (Position{7, 4}));
-    QCOMPARE(board.getCurrentPlayer(), 1);
+    QVERIFY(board.getPawn(Player::Bottom) == (Position{7, 4}));
+    QCOMPARE(board.getCurrentPlayer(), Player::Top);
     QCOMPARE(errorOf([&] { board.movePawn(2, 4); }), string("Illegal pawn move"));
 }
 
@@ -150,7 +150,7 @@ void QuoridorBoardTest::straightJump()
     QVERIFY(!canMoveTo(board, 4, 5));
 
     board.movePawn(5, 4);
-    QVERIFY(board.getPawn(1) == (Position{5, 4}));
+    QVERIFY(board.getPawn(Player::Top) == (Position{5, 4}));
 }
 
 void QuoridorBoardTest::diagonalJumpBehindWall()
@@ -163,7 +163,7 @@ void QuoridorBoardTest::diagonalJumpBehindWall()
     board.placeWall(H, 0, 0);
 
     // Player 1 to move: the straight jump to (5,4) is walled off
-    QCOMPARE(board.getCurrentPlayer(), 1);
+    QCOMPARE(board.getCurrentPlayer(), Player::Top);
     QVERIFY(!canMoveTo(board, 5, 4));
     QVERIFY(canMoveTo(board, 4, 3));
     QVERIFY(canMoveTo(board, 4, 5));
@@ -204,7 +204,7 @@ void QuoridorBoardTest::diagonalJumpAtBoardEdge()
     board.movePawn(0, 4);
 
     // Player 0 is below player 1, who has the board edge behind them
-    QCOMPARE(board.getCurrentPlayer(), 0);
+    QCOMPARE(board.getCurrentPlayer(), Player::Bottom);
     QVERIFY(canMoveTo(board, 0, 3));
     QVERIFY(canMoveTo(board, 0, 5));
     QVERIFY(!canMoveTo(board, 0, 4));
@@ -266,8 +266,8 @@ void QuoridorBoardTest::noWallsLeft()
         }
     }
 
-    QCOMPARE(board.getWallsLeft(0), 0);
-    QCOMPARE(board.getWallsLeft(1), 0);
+    QCOMPARE(board.getWallsLeft(Player::Bottom), 0);
+    QCOMPARE(board.getWallsLeft(Player::Top), 0);
     QCOMPARE(errorOf([&] { board.placeWall(H, 6, 0); }), string("No walls left"));
     QVERIFY(!board.canPlaceWall(H, 6, 0));
 }
@@ -314,12 +314,12 @@ void QuoridorBoardTest::pathBlockedForPlayerOne()
 void QuoridorBoardTest::pathLengths()
 {
     QuoridorBoard board;
-    QCOMPARE(board.getPathLength(0), 8);
-    QCOMPARE(board.getPathLength(1), 8);
+    QCOMPARE(board.getPathLength(Player::Bottom).size(), size_t(9));
+    QCOMPARE(board.getPathLength(Player::Top).size(), size_t(9));
 
     // One wall in front of player 0 costs one extra step
     board.placeWall(H, 7, 4);
-    QCOMPARE(board.getPathLength(0), 9);
+    QCOMPARE(board.getPathLength(Player::Bottom).size(), size_t(10));
 }
 
 void QuoridorBoardTest::failedActionsChangeNothing()
@@ -333,17 +333,17 @@ void QuoridorBoardTest::failedActionsChangeNothing()
     QVERIFY(!errorOf([&] { board.placeWall(H, 3, 3); }).empty());
     QVERIFY(!errorOf([&] { board.placeWall(H, 9, 9); }).empty());
 
-    QCOMPARE(board.getCurrentPlayer(), 1);
+    QCOMPARE(board.getCurrentPlayer(), Player::Top);
     QCOMPARE(board.getWalls().size(), size_t(1));
-    QCOMPARE(board.getWallsLeft(1), 10);
-    QVERIFY(board.getPawn(0) == (Position{8, 4}));
-    QVERIFY(board.getPawn(1) == (Position{0, 4}));
+    QCOMPARE(board.getWallsLeft(Player::Top), 10);
+    QVERIFY(board.getPawn(Player::Bottom) == (Position{8, 4}));
+    QVERIFY(board.getPawn(Player::Top) == (Position{0, 4}));
 
     // Both stacks survived
     QVERIFY(board.canUndo());
     QVERIFY(board.canRedo());
     board.redo();
-    QVERIFY(board.getPawn(1) == (Position{1, 4}));
+    QVERIFY(board.getPawn(Player::Top) == (Position{1, 4}));
 }
 
 void QuoridorBoardTest::undoAndRedo()
@@ -353,27 +353,27 @@ void QuoridorBoardTest::undoAndRedo()
     // Nothing to restore does nothing
     board.undo();
     board.redo();
-    QCOMPARE(board.getCurrentPlayer(), 0);
+    QCOMPARE(board.getCurrentPlayer(), Player::Bottom);
 
     board.movePawn(7, 4);
     board.placeWall(H, 3, 3);
     board.undo();
 
     QVERIFY(board.getWalls().empty());
-    QCOMPARE(board.getWallsLeft(1), 10);
-    QCOMPARE(board.getCurrentPlayer(), 1);
+    QCOMPARE(board.getWallsLeft(Player::Top), 10);
+    QCOMPARE(board.getCurrentPlayer(), Player::Top);
     QVERIFY(board.canPlaceWall(H, 3, 3));
 
     board.undo();
-    QVERIFY(board.getPawn(0) == (Position{8, 4}));
-    QCOMPARE(board.getCurrentPlayer(), 0);
+    QVERIFY(board.getPawn(Player::Bottom) == (Position{8, 4}));
+    QCOMPARE(board.getCurrentPlayer(), Player::Bottom);
     QVERIFY(!board.canUndo());
 
     board.redo();
     board.redo();
-    QVERIFY(board.getPawn(0) == (Position{7, 4}));
+    QVERIFY(board.getPawn(Player::Bottom) == (Position{7, 4}));
     QCOMPARE(board.getWalls().size(), size_t(1));
-    QCOMPARE(board.getCurrentPlayer(), 0);
+    QCOMPARE(board.getCurrentPlayer(), Player::Bottom);
     QVERIFY(!board.canRedo());
 }
 
@@ -398,11 +398,11 @@ void QuoridorBoardTest::winAndAfterWin()
         board.movePawn(row, 4);
         board.movePawn(0, row % 2 == 1 ? 3 : 2);
     }
-    QCOMPARE(board.getWinner(), -1);
+    QVERIFY(!board.getWinner().has_value());
     board.movePawn(0, 4);
 
-    QCOMPARE(board.getWinner(), 0);
-    QCOMPARE(board.getCurrentPlayer(), 0);
+    QVERIFY(board.getWinner() == Player::Bottom);
+    QCOMPARE(board.getCurrentPlayer(), Player::Bottom);
     QVERIFY(board.getValidMoves().empty());
     QVERIFY(!board.canPlaceWall(H, 4, 4));
     QVERIFY(!board.canUndo());
@@ -410,7 +410,7 @@ void QuoridorBoardTest::winAndAfterWin()
 
     board.undo();
     board.redo();
-    QVERIFY(board.getPawn(0) == (Position{0, 4}));
+    QVERIFY(board.getPawn(Player::Bottom) == (Position{0, 4}));
 
     const string over = "The game is over";
     QCOMPARE(errorOf([&] { board.movePawn(1, 4); }), over);
@@ -418,8 +418,8 @@ void QuoridorBoardTest::winAndAfterWin()
     QCOMPARE(errorOf([&] { board.placeWall(H, 9, 9); }), over);
 
     board.reset();
-    QCOMPARE(board.getWinner(), -1);
-    QVERIFY(board.getPawn(0) == (Position{8, 4}));
+    QVERIFY(!board.getWinner().has_value());
+    QVERIFY(board.getPawn(Player::Bottom) == (Position{8, 4}));
     QVERIFY(!board.canUndo());
 }
 
@@ -428,18 +428,18 @@ void QuoridorBoardTest::applyMoveActions()
     QuoridorBoard board;
 
     board.applyMove(Move{false, Position{7, 4}, {}});
-    QVERIFY(board.getPawn(0) == (Position{7, 4}));
+    QVERIFY(board.getPawn(Player::Bottom) == (Position{7, 4}));
 
     board.applyMove(Move{true, {}, Wall{H, 3, 3}});
     QVERIFY(board.getWalls().at(0) == (Wall{H, 3, 3}));
-    QCOMPARE(board.getWallsLeft(1), 9);
-    QCOMPARE(board.getCurrentPlayer(), 0);
+    QCOMPARE(board.getWallsLeft(Player::Top), 9);
+    QCOMPARE(board.getCurrentPlayer(), Player::Bottom);
 
     // Same exceptions as the direct calls, and nothing changes
     QCOMPARE(errorOf([&] { board.applyMove(Move{false, Position{0, 0}, {}}); }), string("Illegal pawn move"));
     QCOMPARE(errorOf([&] { board.applyMove(Move{true, {}, Wall{V, 3, 3}}); }),
              string("Wall overlaps or crosses another wall"));
-    QCOMPARE(board.getCurrentPlayer(), 0);
+    QCOMPARE(board.getCurrentPlayer(), Player::Bottom);
     QCOMPARE(board.getWalls().size(), size_t(1));
 }
 
@@ -454,13 +454,13 @@ void QuoridorBoardTest::searchCopyHasNoHistory()
     QuoridorBoard copy = board.searchCopy();
 
     // Same current state
-    QVERIFY(copy.getPawn(0) == board.getPawn(0));
-    QVERIFY(copy.getPawn(1) == board.getPawn(1));
+    QVERIFY(copy.getPawn(Player::Bottom) == board.getPawn(Player::Bottom));
+    QVERIFY(copy.getPawn(Player::Top) == board.getPawn(Player::Top));
     QVERIFY(copy.getWalls() == board.getWalls());
-    QCOMPARE(copy.getWallsLeft(0), board.getWallsLeft(0));
-    QCOMPARE(copy.getWallsLeft(1), board.getWallsLeft(1));
+    QCOMPARE(copy.getWallsLeft(Player::Bottom), board.getWallsLeft(Player::Bottom));
+    QCOMPARE(copy.getWallsLeft(Player::Top), board.getWallsLeft(Player::Top));
     QCOMPARE(copy.getCurrentPlayer(), board.getCurrentPlayer());
-    QCOMPARE(copy.getPathLength(1), board.getPathLength(1));
+    QCOMPARE(copy.getPathLength(Player::Top), board.getPathLength(Player::Top));
 
     // Empty stacks
     QVERIFY(!copy.canUndo());
@@ -468,7 +468,7 @@ void QuoridorBoardTest::searchCopyHasNoHistory()
 
     // Changing the copy leaves the original alone
     copy.movePawn(6, 4);
-    QVERIFY(board.getPawn(0) == (Position{7, 4}));
+    QVERIFY(board.getPawn(Player::Bottom) == (Position{7, 4}));
     QVERIFY(board.canUndo());
     QVERIFY(board.canRedo());
 }

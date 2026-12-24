@@ -17,12 +17,12 @@ void GameController::run()
 void GameController::onNewGame(const GameSettings &)
 {
     // TODO: store the settings, reset the model, show the game screen and refresh
-    // TODO: create the AI, and move first if the human chose player 1
+    // TODO: create the AI, and move first if the human chose Player::Top
 }
 
 void GameController::onCellClicked(const Position &cell)
 {
-    if (model.getWinner() != -1 || isComputerTurn())
+    if (model.getWinner().has_value() || isComputerTurn())
         return;
 
     try
@@ -37,11 +37,11 @@ void GameController::onCellClicked(const Position &cell)
 
     refresh();
 
-    int winner = model.getWinner();
+    optional<Player> winner = model.getWinner();
 
-    if (winner != -1)
+    if (winner.has_value())
     {
-        view.announceWinner(winner);
+        view.announceWinner(*winner);
         return;
     }
 
@@ -51,7 +51,7 @@ void GameController::onCellClicked(const Position &cell)
 
 void GameController::onWallHovered(const optional<Wall> &wall)
 {
-    if (!wall.has_value() || model.getWinner() != -1 || isComputerTurn())
+    if (!wall.has_value() || model.getWinner().has_value() || isComputerTurn())
     {
         view.clearWallPreview();
         return;
@@ -68,7 +68,7 @@ void GameController::onWallHovered(const optional<Wall> &wall)
 
 void GameController::onWallClicked(const Wall &wall)
 {
-    if (model.getWinner() != -1 || isComputerTurn())
+    if (model.getWinner().has_value() || isComputerTurn())
         return;
 
     try

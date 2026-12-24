@@ -38,6 +38,8 @@ add_library(quoridor_ai STATIC
     AI/Evaluator.cpp
     AI/MoveGenerator.h
     AI/MoveGenerator.cpp
+    AI/WallMap.h
+    AI/WallMap.cpp
 )
 target_link_libraries(quoridor_ai PUBLIC quoridor_model)
 set_target_properties(quoridor_ai PROPERTIES AUTOMOC OFF)

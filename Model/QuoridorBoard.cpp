@@ -36,7 +36,7 @@ void QuoridorBoard::reset()
     this->state.pawns = {Position{8, 4}, Position{0, 4}};
     this->state.wallsLeft = {WALLS_PER_PLAYER, WALLS_PER_PLAYER};
     this->state.walls.clear();
-    this->state.currentPlayer = 0;
+    this->state.currentPlayer = Player::Bottom;
 
     // Forget the history
     this->undoStack.clear();
@@ -45,7 +45,7 @@ void QuoridorBoard::reset()
 
 void QuoridorBoard::movePawn(int row, int col)
 {
-    if (this->getWinner() != -1)
+    if (this->getWinner().has_value())
     {
         throw InvalidMoveException("The game is over");
     }
@@ -58,19 +58,20 @@ void QuoridorBoard::movePawn(int row, int col)
 
     this->saveState();
     this->redoStack.clear();
-    this->state.pawns.at(this->state.currentPlayer) = Position{row, col};
+    this->state.pawns.at(static_cast<int>(this->state.currentPlayer)) = Position{row, col};
 
     // The winning move does not pass the turn
-    if (this->getWinner() == -1)
+    if (!this->getWinner().has_value())
     {
-        this->state.currentPlayer = 1 - this->state.currentPlayer;
+        this->state.currentPlayer =
+            this->state.currentPlayer == Player::Bottom ? Player::Top : Player::Bottom;
     }
 }
 
 void QuoridorBoard::placeWall(Orientation o, int row, int col)
 {
     // Checks run in the order the messages are listed
-    if (this->getWinner() != -1)
+    if (this->getWinner().has_value())
     {
         throw InvalidMoveException("The game is over");
     }
@@ -80,7 +81,7 @@ void QuoridorBoard::placeWall(Orientation o, int row, int col)
         throw InvalidMoveException("Wall is outside the board");
     }
 
-    if (this->state.wallsLeft.at(this->state.currentPlayer) <= 0)
+    if (this->state.wallsLeft.at(static_cast<int>(this->state.currentPlayer)) <= 0)
     {
         throw InvalidMoveException("No walls left");
     }
@@ -105,8 +106,9 @@ void QuoridorBoard::placeWall(Orientation o, int row, int col)
         this->state.grid.at(slot.row).at(slot.col) = true;
     }
     this->state.walls.push_back(Wall{o, row, col});
-    this->state.wallsLeft.at(this->state.currentPlayer)--;
-    this->state.currentPlayer = 1 - this->state.currentPlayer;
+    this->state.wallsLeft.at(static_cast<int>(this->state.currentPlayer))--;
+    this->state.currentPlayer =
+        this->state.currentPlayer == Player::Bottom ? Player::Top : Player::Bottom;
 }
 
 void QuoridorBoard::applyMove(const Move &move)
@@ -133,13 +135,13 @@ QuoridorBoard QuoridorBoard::searchCopy() const
 vector<Position> QuoridorBoard::getValidMoves() const
 {
     vector<Position> moves;
-    if (this->getWinner() != -1)
+    if (this->getWinner().has_value())
     {
         return moves;
     }
 
-    const Position pawn = this->state.pawns.at(this->state.currentPlayer);
-    const Position opponent = this->state.pawns.at(1 - this->state.currentPlayer);
+    const Position pawn = this->state.pawns.at(static_cast<int>(this->state.currentPlayer));
+    const Position opponent = this->state.pawns.at(1 - static_cast<int>(this->state.currentPlayer));
 
     for (const array<int, 2> &direction : DIRECTIONS)
     {
@@ -180,7 +182,7 @@ vector<Position> QuoridorBoard::getValidMoves() const
 
 bool QuoridorBoard::canPlaceWall(Orientation o, int row, int col) const
 {
-    if (this->getWinner() != -1)
+    if (this->getWinner().has_value())
     {
         return false;
     }
@@ -190,7 +192,7 @@ bool QuoridorBoard::canPlaceWall(Orientation o, int row, int col) const
         return false;
     }
 
-    if (this->state.wallsLeft.at(this->state.currentPlayer) <= 0)
+    if (this->state.wallsLeft.at(static_cast<int>(this->state.currentPlayer)) <= 0)
     {
         return false;
     }
@@ -209,7 +211,7 @@ bool QuoridorBoard::canPlaceWall(Orientation o, int row, int col) const
 
     for (int player = 0; player < 2; player++)
     {
-        if (pathLength(grid, this->state.pawns.at(player), GOAL_ROWS.at(player)) == -1)
+        if (pathLength(grid, this->state.pawns.at(player), GOAL_ROWS.at(player)).empty())
         {
             return false;
         }
@@ -218,14 +220,14 @@ bool QuoridorBoard::canPlaceWall(Orientation o, int row, int col) const
     return true;
 }
 
-Position QuoridorBoard::getPawn(int player) const
+Position QuoridorBoard::getPawn(Player player) const
 {
-    return this->state.pawns.at(player);
+    return this->state.pawns.at(static_cast<int>(player));
 }
 
-int QuoridorBoard::getWallsLeft(int player) const
+int QuoridorBoard::getWallsLeft(Player player) const
 {
-    return this->state.wallsLeft.at(player);
+    return this->state.wallsLeft.at(static_cast<int>(player));
 }
 
 vector<Wall> QuoridorBoard::getWalls() const
@@ -233,37 +235,39 @@ vector<Wall> QuoridorBoard::getWalls() const
     return this->state.walls;
 }
 
-int QuoridorBoard::getPathLength(int player) const
+vector<Position> QuoridorBoard::getPathLength(Player player) const
 {
-    return pathLength(this->state.grid, this->state.pawns.at(player), GOAL_ROWS.at(player));
+    const int index = static_cast<int>(player);
+
+    return pathLength(this->state.grid, this->state.pawns.at(index), GOAL_ROWS.at(index));
 }
 
-int QuoridorBoard::getCurrentPlayer() const
+Player QuoridorBoard::getCurrentPlayer() const
 {
     return this->state.currentPlayer;
 }
 
-int QuoridorBoard::getWinner() const
+optional<Player> QuoridorBoard::getWinner() const
 {
     for (int player = 0; player < 2; player++)
     {
         if (this->state.pawns.at(player).row == GOAL_ROWS.at(player))
         {
-            return player;
+            return static_cast<Player>(player);
         }
     }
 
-    return -1;
+    return nullopt;
 }
 
 bool QuoridorBoard::canUndo() const
 {
-    return this->getWinner() == -1 && !this->undoStack.empty();
+    return !this->getWinner().has_value() && !this->undoStack.empty();
 }
 
 bool QuoridorBoard::canRedo() const
 {
-    return this->getWinner() == -1 && !this->redoStack.empty();
+    return !this->getWinner().has_value() && !this->redoStack.empty();
 }
 
 void QuoridorBoard::undo()
@@ -327,10 +331,11 @@ bool QuoridorBoard::isWallFree(const Grid &grid, Orientation o, int row, int col
     return true;
 }
 
-int QuoridorBoard::pathLength([[maybe_unused]] const Grid &grid, [[maybe_unused]] const Position &start,
-                              [[maybe_unused]] int goalRow)
+vector<Position> QuoridorBoard::pathLength([[maybe_unused]] const Grid &grid, [[maybe_unused]] const Position &start,
+                                           [[maybe_unused]] int goalRow)
 {
-    // TODO: return the fewest steps from `start` to any cell in `goalRow`, or -1 if unreachable.
+    // TODO: return the cells of a shortest path from `start` (included) to any cell in `goalRow`,
+    // or an empty vector if unreachable.
     // Use isOpen to test a step between neighbouring cells. Pawns are ignored.
     throw logic_error("Not implemented: QuoridorBoard::pathLength");
 }
