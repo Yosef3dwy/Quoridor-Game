@@ -27,6 +27,7 @@ public:
     void showError(const std::string &text) override;
     void announceWinner(Player player) override;
     void setInputEnabled(bool enabled) override;
+    void setThinking(bool thinking) override;
 
 private:
     void connectSignals();

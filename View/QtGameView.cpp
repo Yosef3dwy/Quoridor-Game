@@ -2,10 +2,13 @@
 
 #include <QAction>
 #include <QColorDialog>
+#include <QFileDialog>
 #include <QMessageBox>
 #include <QPixmap>
 #include <QStackedWidget>
 #include <QToolBar>
+
+#include <utility>
 
 #include "View/BoardWidget.h"
 #include "View/GameScreen.h"
@@ -16,6 +19,7 @@ using namespace std;
 namespace
 {
     constexpr int SWATCH_SIZE = 16;
+    const char *const SAVE_FILTER = "Quoridor game (*.quoridor)";
 }
 
 QtGameView::QtGameView(QWidget *parent)
@@ -75,6 +79,13 @@ void QtGameView::showMessage(const string &text)
 
 void QtGameView::showError(const string &text)
 {
+    // The message bar is not visible on the menu
+    if (this->stack->currentWidget() == this->menu)
+    {
+        QMessageBox::warning(this, "Quoridor", QString::fromStdString(text));
+        return;
+    }
+
     this->game->setMessage(QString::fromStdString(text), true);
 }
 
@@ -89,8 +100,36 @@ void QtGameView::setInputEnabled(bool enabled)
     this->game->setInputEnabled(enabled);
 }
 
+void QtGameView::setThinking(bool thinking)
+{
+    this->game->setThinking(thinking);
+}
+
 void QtGameView::connectSignals()
 {
+    // Load is on both screens; the listener gets the chosen file
+    const auto chooseLoad = [this]
+    {
+        const QString path = QFileDialog::getOpenFileName(this, "Load game", QString(), SAVE_FILTER);
+        if (this->listener && !path.isEmpty())
+        {
+            this->listener->onLoad(path.toStdString());
+        }
+    };
+    connect(this->menu, &MenuScreen::loadRequested, this, chooseLoad);
+    connect(this->game, &GameScreen::loadRequested, this, chooseLoad);
+
+    connect(this->game, &GameScreen::saveRequested, this, [this]
+    {
+        QFileDialog dialog(this, "Save game", QString(), SAVE_FILTER);
+        dialog.setAcceptMode(QFileDialog::AcceptSave);
+        dialog.setDefaultSuffix("quoridor");
+        if (dialog.exec() == QDialog::Accepted && this->listener)
+        {
+            this->listener->onSave(dialog.selectedFiles().at(0).toStdString());
+        }
+    });
+
     // Forward every widget signal to the listener, if there is one
     connect(this->menu, &MenuScreen::startRequested, this, [this](const GameSettings &settings)
     {
@@ -170,8 +209,26 @@ void QtGameView::buildThemeBar()
         this->applyTheme();
     });
 
+    // Each look keeps its own colours: the one not in use waits inside this button
+    Theme arcade;
+    arcade.pacman = true;
+    arcade.accent = QColor("#1e90ff");
+    arcade.players = {QColor("#ffe100"), QColor("#ff2d2d")};
+    arcade.wall = QColor("#1e90ff");
+
+    QAction *pacman = bar->addAction("Pac-Man theme");
+    connect(pacman, &QAction::triggered, this, [this, mode, pacman, other = arcade]() mutable
+    {
+        swap(this->theme, other);
+        pacman->setText(this->theme.pacman ? "Classic theme" : "Pac-Man theme");
+
+        // Light and dark belong to the classic look
+        mode->setEnabled(!this->theme.pacman);
+        this->applyTheme();
+    });
+
     // One button per colour: open a picker and store the choice
-    const auto addPicker = [this, bar](const QString &name, QColor *target)
+    const auto addPicker = [this, bar, pacman](const QString &name, QColor *target)
     {
         // The icon is a small square of the current colour
         QAction *action = bar->addAction(name);
@@ -182,6 +239,7 @@ void QtGameView::buildThemeBar()
             action->setIcon(swatch);
         };
         updateIcon();
+        connect(pacman, &QAction::triggered, action, updateIcon);
 
         connect(action, &QAction::triggered, this, [this, name, target, updateIcon]
         {
@@ -229,11 +287,11 @@ void QtGameView::applyTheme()
             background-color: %3; border: 1px solid %4; border-radius: 6px; padding: 8px 14px;
         }
         QPushButton:hover, QComboBox:hover, QToolButton:hover { border-width: 2px; }
-        QPushButton:disabled, QComboBox:disabled, QLabel:disabled { color: #7f8aa3; }
+        QPushButton:disabled, QComboBox:disabled, QToolButton:disabled, QLabel:disabled { color: #7f8aa3; }
     )")
         .arg(this->theme.window().name(), this->theme.text().name(), this->theme.panel().name(),
              this->theme.accent.name(), this->theme.players.at(0).name(), this->theme.players.at(1).name());
 
     this->setStyleSheet(style);
-    this->game->boardWidget()->setTheme(this->theme);
+    this->game->setTheme(this->theme);
 }

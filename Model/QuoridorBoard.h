@@ -30,6 +30,7 @@ public:
     Position getPawn(Player player) const;
     int getWallsLeft(Player player) const;
     std::vector<Wall> getWalls() const;
+    std::vector<Move> getMoves() const;
     std::vector<Position> getPathLength(Player player) const;
     Player getCurrentPlayer() const;
     std::optional<Player> getWinner() const;

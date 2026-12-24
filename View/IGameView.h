@@ -22,6 +22,7 @@ public:
     virtual void showError(const std::string &text) = 0;
     virtual void announceWinner(Player player) = 0;
     virtual void setInputEnabled(bool enabled) = 0;
+    virtual void setThinking(bool thinking) = 0;
 };
 
 #endif

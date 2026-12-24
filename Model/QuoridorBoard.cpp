@@ -236,6 +236,29 @@ vector<Wall> QuoridorBoard::getWalls() const
     return this->state.walls;
 }
 
+vector<Move> QuoridorBoard::getMoves() const
+{
+    vector<Move> moves;
+
+    // Compare each stored state with the one after it to see what was played
+    for (size_t i = 0; i < this->undoStack.size(); i++)
+    {
+        const State &before = this->undoStack.at(i);
+        const State &after = i + 1 < this->undoStack.size() ? this->undoStack.at(i + 1) : this->state;
+
+        if (after.walls.size() > before.walls.size())
+        {
+            moves.push_back(Move{true, Position{}, after.walls.back()});
+        }
+        else
+        {
+            moves.push_back(Move{false, after.pawns.at(static_cast<int>(before.currentPlayer)), Wall{}});
+        }
+    }
+
+    return moves;
+}
+
 vector<Position> QuoridorBoard::getPathLength(Player player) const
 {
     const int index = static_cast<int>(player);

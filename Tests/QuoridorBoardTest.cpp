@@ -1,10 +1,12 @@
 #include <QtTest>
 
 #include <algorithm>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "Model/QuoridorBoard.h"
+#include "Storage/GameStorage.h"
 
 using namespace std;
 
@@ -35,6 +37,9 @@ private slots:
     void winAndAfterWin();
     void applyMoveActions();
     void searchCopyHasNoHistory();
+    void movesAreListedInOrder();
+    void savedGameComesBack();
+    void badSavesAreRefused();
 };
 
 namespace
@@ -471,6 +476,78 @@ void QuoridorBoardTest::searchCopyHasNoHistory()
     QVERIFY(board.getPawn(Player::Bottom) == (Position{7, 4}));
     QVERIFY(board.canUndo());
     QVERIFY(board.canRedo());
+}
+
+void QuoridorBoardTest::movesAreListedInOrder()
+{
+    QuoridorBoard board;
+    QVERIFY(board.getMoves().empty());
+
+    board.movePawn(7, 4);
+    board.placeWall(H, 3, 3);
+    board.movePawn(6, 4);
+    board.undo();
+
+    // The undone move is not listed
+    const vector<Move> moves = board.getMoves();
+    QCOMPARE(moves.size(), size_t(2));
+    QVERIFY(!moves.at(0).isWall);
+    QVERIFY(moves.at(0).cell == (Position{7, 4}));
+    QVERIFY(moves.at(1).isWall);
+    QVERIFY(moves.at(1).wall == (Wall{H, 3, 3}));
+}
+
+void QuoridorBoardTest::savedGameComesBack()
+{
+    QuoridorBoard board;
+    meetInMiddle(board);
+    board.placeWall(V, 5, 6);
+    board.placeWall(H, 0, 0);
+
+    // An Arabic file name must work too
+    const QTemporaryDir folder;
+    const string path = folder.filePath(QString::fromUtf8("لعبة.quoridor")).toStdString();
+    GameStorage::save(path, SavedGame{GameSettings{true, Difficulty::Hard, Player::Top}, board.getMoves()});
+    const SavedGame game = GameStorage::load(path);
+
+    QVERIFY(game.settings.vsComputer);
+    QCOMPARE(game.settings.difficulty, Difficulty::Hard);
+    QCOMPARE(game.settings.humanPlayer, Player::Top);
+
+    // Replaying the moves gives the same position
+    QuoridorBoard loaded;
+    for (const Move &move : game.moves)
+    {
+        loaded.applyMove(move);
+    }
+    QVERIFY(loaded.getPawn(Player::Bottom) == board.getPawn(Player::Bottom));
+    QVERIFY(loaded.getPawn(Player::Top) == board.getPawn(Player::Top));
+    QVERIFY(loaded.getWalls() == board.getWalls());
+    QCOMPARE(loaded.getWallsLeft(Player::Bottom), board.getWallsLeft(Player::Bottom));
+    QCOMPARE(loaded.getWallsLeft(Player::Top), board.getWallsLeft(Player::Top));
+    QCOMPARE(loaded.getCurrentPlayer(), board.getCurrentPlayer());
+    QVERIFY(loaded.canUndo());
+}
+
+void QuoridorBoardTest::badSavesAreRefused()
+{
+    const QTemporaryDir folder;
+    const QString path = folder.filePath("bad.quoridor");
+    QVERIFY_THROWS_EXCEPTION(runtime_error, GameStorage::load(path.toStdString()));
+
+    // Not a save, bad settings, and a file cut short
+    for (const char *text : {"", "hello", "quoridor-save-1\n1 9 0\n0\n", "quoridor-save-1\n1 0 0\n2\nP 7 4\n"})
+    {
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(text);
+        file.close();
+        QVERIFY_THROWS_EXCEPTION(runtime_error, GameStorage::load(path.toStdString()));
+    }
+
+    // A folder that does not exist
+    QVERIFY_THROWS_EXCEPTION(runtime_error,
+                             GameStorage::save(folder.filePath("none/x.quoridor").toStdString(), SavedGame{}));
 }
 
 QTEST_APPLESS_MAIN(QuoridorBoardTest)

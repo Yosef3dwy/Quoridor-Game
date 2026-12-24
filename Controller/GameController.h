@@ -13,6 +13,7 @@ class GameController : public IViewListener
 {
 public:
     GameController(QuoridorBoard &model, IGameView &view);
+    ~GameController() override;
 
     void run();
 
@@ -23,6 +24,8 @@ public:
     void onUndo() override;
     void onRedo() override;
     void onReset() override;
+    void onSave(const std::string &path) override;
+    void onLoad(const std::string &path) override;
     void onMainMenu() override;
 
 private:
@@ -35,7 +38,7 @@ private:
     QuoridorBoard &model;
     IGameView &view;
     GameSettings settings;
-    std::unique_ptr<IAIPlayer> ai;
+    std::shared_ptr<IAIPlayer> ai; // shared with the background search
     int turnId;
 };
 

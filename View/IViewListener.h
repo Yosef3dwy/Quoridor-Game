@@ -2,6 +2,7 @@
 #define IVIEWLISTENER_H
 
 #include <optional>
+#include <string>
 
 #include "View/ViewTypes.h"
 
@@ -18,6 +19,8 @@ public:
     virtual void onUndo() = 0;
     virtual void onRedo() = 0;
     virtual void onReset() = 0;
+    virtual void onSave(const std::string &path) = 0;
+    virtual void onLoad(const std::string &path) = 0;
     virtual void onMainMenu() = 0;
 };
 

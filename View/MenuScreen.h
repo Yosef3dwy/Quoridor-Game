@@ -17,12 +17,14 @@ public:
 
 signals:
     void startRequested(const GameSettings &settings);
+    void loadRequested();
 
 private:
     QComboBox *modeBox;
     QComboBox *difficultyBox;
     QComboBox *sideBox;
     QPushButton *startButton;
+    QPushButton *loadButton;
 };
 
 #endif

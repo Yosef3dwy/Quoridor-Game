@@ -44,6 +44,15 @@ add_library(quoridor_ai STATIC
 target_link_libraries(quoridor_ai PUBLIC quoridor_model)
 set_target_properties(quoridor_ai PROPERTIES AUTOMOC OFF)
 
+# Saved games: plain C++, no Qt
+add_library(quoridor_storage STATIC
+    View/ViewTypes.h
+    Storage/GameStorage.h
+    Storage/GameStorage.cpp
+)
+target_link_libraries(quoridor_storage PUBLIC quoridor_model)
+set_target_properties(quoridor_storage PROPERTIES AUTOMOC OFF)
+
 # The search is far too slow unoptimised, so optimise it in Debug builds too
 if(NOT MSVC)
     target_compile_options(quoridor_model PRIVATE $<$<CONFIG:Debug>:-O2>)
@@ -65,16 +74,20 @@ add_executable(quoridor
     View/GameScreen.cpp
     View/BoardWidget.h
     View/BoardWidget.cpp
+    View/ThinkingBar.h
+    View/ThinkingBar.cpp
+    View/PawnPainter.h
+    View/PawnPainter.cpp
     Controller/GameController.h
     Controller/GameController.cpp
 )
-target_link_libraries(quoridor PRIVATE quoridor_model quoridor_ai Qt6::Widgets)
+target_link_libraries(quoridor PRIVATE quoridor_model quoridor_ai quoridor_storage Qt6::Widgets)
 set_target_properties(quoridor PROPERTIES WIN32_EXECUTABLE ON)
 
 # Model tests
 enable_testing()
 add_executable(quoridor_tests Tests/QuoridorBoardTest.cpp)
-target_link_libraries(quoridor_tests PRIVATE quoridor_model Qt6::Test)
+target_link_libraries(quoridor_tests PRIVATE quoridor_model quoridor_storage Qt6::Test)
 add_test(NAME quoridor_tests COMMAND quoridor_tests)
 
 # Let CTest find the Qt DLLs without changing PATH by hand

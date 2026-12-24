@@ -18,7 +18,8 @@ MenuScreen::MenuScreen(QWidget *parent)
       modeBox(new QComboBox),
       difficultyBox(new QComboBox),
       sideBox(new QComboBox),
-      startButton(new QPushButton("Start"))
+      startButton(new QPushButton("Start")),
+      loadButton(new QPushButton("Load game"))
 {
     // Item order matches the values read back on Start
     this->modeBox->addItems({"Human vs Human", "Human vs Computer"});
@@ -42,6 +43,7 @@ MenuScreen::MenuScreen(QWidget *parent)
     columnLayout->addWidget(title);
     columnLayout->addLayout(form);
     columnLayout->addWidget(this->startButton);
+    columnLayout->addWidget(this->loadButton);
 
     QVBoxLayout *layout = new QVBoxLayout(this);
     layout->addWidget(column, 0, Qt::AlignCenter);
@@ -56,6 +58,7 @@ MenuScreen::MenuScreen(QWidget *parent)
     connect(this->modeBox, &QComboBox::currentIndexChanged, this, updateEnabled);
     updateEnabled();
 
+    connect(this->loadButton, &QPushButton::clicked, this, &MenuScreen::loadRequested);
     connect(this->startButton, &QPushButton::clicked, this, [this]
     {
         GameSettings settings;

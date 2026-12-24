@@ -1,18 +1,20 @@
 #include "Controller/GameController.h"
 
 #include <QCoreApplication>
+#include <QMetaObject>
+#include <QThreadPool>
 #include <QTimer>
 
 #include "AI/AlphaBetaAI.h"
 #include "AI/GreedyAI.h"
 #include "AI/MinimaxAI.h"
+#include "Storage/GameStorage.h"
 
 using namespace std;
 
 namespace
 {
     constexpr int EASY_DELAY_MS = 1000;
-    constexpr int REPAINT_DELAY_MS = 50;
 }
 
 GameController::GameController(QuoridorBoard &model, IGameView &view)
@@ -21,6 +23,12 @@ GameController::GameController(QuoridorBoard &model, IGameView &view)
       settings{},
       turnId(0)
 {
+}
+
+GameController::~GameController()
+{
+    // Let a running search finish before the program ends
+    QThreadPool::globalInstance()->waitForDone();
 }
 
 void GameController::run()
@@ -155,6 +163,58 @@ void GameController::onReset()
     }
 }
 
+void GameController::onSave(const string &path)
+{
+    try
+    {
+        GameStorage::save(path, SavedGame{this->settings, this->model.getMoves()});
+        this->view.showMessage("Game saved");
+    }
+    catch (const exception &e)
+    {
+        this->view.showError(e.what());
+    }
+}
+
+void GameController::onLoad(const string &path)
+{
+    SavedGame game;
+    QuoridorBoard board;
+    try
+    {
+        // Replay on a new board, so a bad file leaves the current game alone
+        game = GameStorage::load(path);
+        for (const Move &move : game.moves)
+        {
+            board.applyMove(move);
+        }
+    }
+    catch (const InvalidMoveException &)
+    {
+        this->view.showError("This is not a valid saved game");
+        return;
+    }
+    catch (const exception &e)
+    {
+        this->view.showError(e.what());
+        return;
+    }
+
+    this->cancelComputerTurn();
+    this->settings = game.settings;
+    this->ai = this->settings.vsComputer ? this->createAI(this->settings.difficulty) : nullptr;
+    this->model = board;
+
+    this->view.showGame();
+    this->view.showMessage("Game loaded");
+    this->refresh();
+
+    if (this->isComputerTurn())
+    {
+        this->playComputerTurn();
+    }
+}
+
 void GameController::onMainMenu()
 {
     cancelComputerTurn();
@@ -209,13 +269,14 @@ void GameController::playComputerTurn()
     // Lock the board so the human cannot play for the computer
     this->view.setInputEnabled(false);
     this->view.showMessage("Computer is thinking...");
+    this->view.setThinking(true);
 
-    // Easy answers at once, so make it wait; the others only need time to repaint
-    const int delay = this->settings.difficulty == Difficulty::Easy ? EASY_DELAY_MS : REPAINT_DELAY_MS;
+    // Easy answers at once, so make it wait
+    const int delay = this->settings.difficulty == Difficulty::Easy ? EASY_DELAY_MS : 0;
     const int myTurn = ++this->turnId;
 
-    // Returns at once, so the window stays alive while waiting
-    QTimer::singleShot(delay, [this, myTurn]
+    // Step 3, back in the window's thread: play the move
+    const auto finish = [this, myTurn](const Move &move, const string &error)
     {
         // Menu or a new game happened while we waited
         if (myTurn != this->turnId)
@@ -223,17 +284,15 @@ void GameController::playComputerTurn()
             return;
         }
 
+        this->view.setThinking(false);
+        this->view.setInputEnabled(true);
+
         try
         {
-            const Move move = this->ai->chooseMove(this->model);
-
-            // Clicks made during a long search must not count as the human's next move
-            QCoreApplication::processEvents();
-            if (myTurn != this->turnId)
+            if (!error.empty())
             {
-                return;
+                throw runtime_error(error);
             }
-
             this->model.applyMove(move);
             this->view.showMessage("");
         }
@@ -242,7 +301,6 @@ void GameController::playComputerTurn()
             this->view.showError(e.what());
         }
 
-        this->view.setInputEnabled(true);
         this->refresh();
 
         const optional<Player> winner = this->model.getWinner();
@@ -250,6 +308,35 @@ void GameController::playComputerTurn()
         {
             this->view.announceWinner(*winner);
         }
+    };
+
+    // Step 1: wait
+    QTimer::singleShot(delay, [this, myTurn, finish]
+    {
+        if (myTurn != this->turnId)
+        {
+            return;
+        }
+
+        // Step 2, in the background so the window stays alive: search on a copy of the board
+        QThreadPool::globalInstance()->start([player = this->ai, board = this->model.searchCopy(), finish]
+        {
+            Move move;
+            string error;
+            try
+            {
+                move = player->chooseMove(board);
+            }
+            catch (const exception &e)
+            {
+                error = e.what();
+            }
+
+            QMetaObject::invokeMethod(QCoreApplication::instance(), [finish, move, error]
+            {
+                finish(move, error);
+            }, Qt::QueuedConnection);
+        });
     });
 }
 
@@ -257,5 +344,6 @@ void GameController::cancelComputerTurn()
 {
     // A new number makes a waiting computer move do nothing
     this->turnId++;
+    this->view.setThinking(false);
     this->view.setInputEnabled(true);
 }

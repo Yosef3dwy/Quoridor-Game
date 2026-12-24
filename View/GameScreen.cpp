@@ -7,6 +7,7 @@
 #include <QVBoxLayout>
 
 #include "View/BoardWidget.h"
+#include "View/ThinkingBar.h"
 
 using namespace std;
 
@@ -20,10 +21,13 @@ GameScreen::GameScreen(QWidget *parent)
     : QWidget(parent),
       board(new BoardWidget),
       playerLabels{new QLabel, new QLabel},
+      thinkingBar(new ThinkingBar),
       messageLabel(new QLabel),
       undoButton(new QPushButton("Undo")),
       redoButton(new QPushButton("Redo")),
       resetButton(new QPushButton("Reset")),
+      saveButton(new QPushButton("Save")),
+      loadButton(new QPushButton("Load")),
       menuButton(new QPushButton("Menu"))
 {
     // Side column: player panels, then buttons
@@ -43,13 +47,18 @@ GameScreen::GameScreen(QWidget *parent)
         sideLayout->addWidget(label);
     }
 
-    // Undo, Redo and Reset share a box so they can be disabled together
+    // Hidden until the computer thinks
+    sideLayout->addWidget(this->thinkingBar);
+
+    // Every button but Menu shares a box so they can be disabled together
     QWidget *actions = new QWidget;
     QVBoxLayout *actionsLayout = new QVBoxLayout(actions);
     actionsLayout->setContentsMargins(0, 0, 0, 0);
     actionsLayout->addWidget(this->undoButton);
     actionsLayout->addWidget(this->redoButton);
     actionsLayout->addWidget(this->resetButton);
+    actionsLayout->addWidget(this->saveButton);
+    actionsLayout->addWidget(this->loadButton);
 
     sideLayout->addStretch();
     sideLayout->addWidget(actions);
@@ -69,6 +78,8 @@ GameScreen::GameScreen(QWidget *parent)
     connect(this->undoButton, &QPushButton::clicked, this, &GameScreen::undoRequested);
     connect(this->redoButton, &QPushButton::clicked, this, &GameScreen::redoRequested);
     connect(this->resetButton, &QPushButton::clicked, this, &GameScreen::resetRequested);
+    connect(this->saveButton, &QPushButton::clicked, this, &GameScreen::saveRequested);
+    connect(this->loadButton, &QPushButton::clicked, this, &GameScreen::loadRequested);
     connect(this->menuButton, &QPushButton::clicked, this, &GameScreen::menuRequested);
 }
 
@@ -82,6 +93,7 @@ void GameScreen::render(const GameViewState &state)
     // Board first, without any old preview
     this->board->setState(state);
     this->board->setPreview(nullopt, false);
+    this->thinkingBar->setPlayer(state.currentPlayer);
 
     // Panels: name, walls left, current player highlighted
     for (int player = 0; player < 2; player++)
@@ -113,4 +125,15 @@ void GameScreen::setInputEnabled(bool enabled)
 
     // Disabling the box keeps each button's own state for later
     this->undoButton->parentWidget()->setEnabled(enabled);
+}
+
+void GameScreen::setThinking(bool thinking)
+{
+    this->thinkingBar->setRunning(thinking);
+}
+
+void GameScreen::setTheme(const Theme &theme)
+{
+    this->board->setTheme(theme);
+    this->thinkingBar->setTheme(theme);
 }

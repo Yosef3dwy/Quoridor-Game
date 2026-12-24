@@ -5,6 +5,8 @@
 #include <QMouseEvent>
 #include <QPainter>
 
+#include "View/PawnPainter.h"
+
 using namespace std;
 
 namespace
@@ -18,8 +20,11 @@ namespace
     constexpr double MARGIN = 0.22;
     constexpr double PAWN_RADIUS = 0.36;
     constexpr double MOVE_RADIUS = 0.16;
+    constexpr double PELLET_RADIUS = 0.1;
+    constexpr double PAWN_MOUTH = 0.8;
     constexpr double BOARD_UNITS = BOARD_SIZE + WALL_RANGE * GAP + 2 * MARGIN;
 
+    const QColor PELLET_COLOR("#ffd9b3");
     const QColor LEGAL_COLOR(80, 220, 120, 140);
     const QColor ILLEGAL_COLOR(255, 80, 80, 140);
 }
@@ -82,41 +87,74 @@ void BoardWidget::paintEvent(QPaintEvent *)
     painter.setBrush(this->theme.board());
     painter.drawRoundedRect(board, margin, margin);
 
+    // Neon edge: a wide faint line under a thin bright one
+    if (this->theme.pacman)
+    {
+        painter.setBrush(Qt::NoBrush);
+        for (double width : {0.16, 0.1, 0.05})
+        {
+            QColor glow = this->theme.accent;
+            glow.setAlpha(width > 0.05 ? 80 : 255);
+            painter.setPen(QPen(glow, width * cellSize));
+            painter.drawRoundedRect(board.adjusted(0.08 * cellSize, 0.08 * cellSize, -0.08 * cellSize, -0.08 * cellSize),
+                                    margin, margin);
+        }
+        painter.setPen(Qt::NoPen);
+    }
+
     // Cells
     painter.setBrush(this->theme.cell());
     for (int row = 0; row < BOARD_SIZE; row++)
     {
         for (int col = 0; col < BOARD_SIZE; col++)
         {
-            painter.drawRoundedRect(this->cellRect(Position{row, col}), 0.08 * cellSize, 0.08 * cellSize);
+            const QRectF cell = this->cellRect(Position{row, col});
+            if (this->theme.pacman)
+            {
+                // Lighter at the top, like a raised tile
+                QLinearGradient tile(cell.topLeft(), cell.bottomLeft());
+                tile.setColorAt(0, this->theme.cell().lighter(135));
+                tile.setColorAt(0.15, this->theme.cell());
+                tile.setColorAt(1, this->theme.cell().darker(135));
+                painter.setBrush(tile);
+            }
+            painter.drawRoundedRect(cell, 0.08 * cellSize, 0.08 * cellSize);
         }
     }
 
     // Valid moves of the current player
-    QColor moveColor = this->theme.accent;
-    moveColor.setAlpha(170);
+    QColor moveColor = this->theme.pacman ? PELLET_COLOR : this->theme.accent;
+    moveColor.setAlpha(this->theme.pacman ? 255 : 170);
+    const double moveRadius = (this->theme.pacman ? PELLET_RADIUS : MOVE_RADIUS) * cellSize;
     painter.setBrush(moveColor);
     for (const Position &move : this->state.validMoves)
     {
-        painter.drawEllipse(this->cellRect(move).center(), MOVE_RADIUS * cellSize, MOVE_RADIUS * cellSize);
+        painter.drawEllipse(this->cellRect(move).center(), moveRadius, moveRadius);
     }
 
     // Pawns
     for (int player = 0; player < 2; player++)
     {
-        // The accent outline keeps white and black pawns visible on any board
-        painter.setPen(QPen(this->theme.accent, 0.07 * cellSize));
-        painter.setBrush(this->theme.players.at(player));
-        painter.drawEllipse(this->cellRect(this->state.pawns.at(player)).center(),
-                            PAWN_RADIUS * cellSize, PAWN_RADIUS * cellSize);
+        PawnPainter::draw(painter, this->theme, static_cast<Player>(player),
+                          this->cellRect(this->state.pawns.at(player)).center(), PAWN_RADIUS * cellSize, true,
+                          PAWN_MOUTH);
     }
 
     // Placed walls
     painter.setPen(Qt::NoPen);
-    painter.setBrush(this->theme.wall);
     for (const Wall &wall : this->state.walls)
     {
-        painter.drawRoundedRect(this->wallRect(wall), 2, 2);
+        const QRectF rect = this->wallRect(wall);
+        painter.setBrush(this->theme.wall);
+        painter.drawRoundedRect(rect, 2, 2);
+
+        // A dark top leaves the wall colour as a bright edge
+        if (this->theme.pacman)
+        {
+            const double edge = 0.055 * cellSize;
+            painter.setBrush(this->theme.panel());
+            painter.drawRoundedRect(rect.adjusted(edge, edge, -edge, -edge), 1, 1);
+        }
     }
 
     // Hover preview
