@@ -3,6 +3,7 @@
 
 #include "AI/Evaluator.h"
 #include "AI/IAIPlayer.h"
+#include "AI/VisitMemory.h"
 
 class MinimaxAI : public IAIPlayer
 {
@@ -16,6 +17,7 @@ private:
 
     int depth;
     Evaluator evaluator;
+    VisitMemory memory;
 };
 
 #endif

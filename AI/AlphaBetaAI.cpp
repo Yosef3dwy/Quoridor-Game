@@ -1,11 +1,41 @@
 #include "AI/AlphaBetaAI.h"
-#include "AI/MoveGenerator.h"
+#include "AI/WallMap.h"
 #include <algorithm>
-#include <utility>
+#include <limits>
 #include <stdexcept>
+#include <utility>
 
 using namespace std;
 struct SearchTimeout{}; // empty struct to make exceptions 
+
+namespace
+{
+    constexpr int SAFETY_MS = 50;         // stop a little early so a move never passes the limit
+    constexpr double WIN_SCORE = 1000000;
+    constexpr double VISIT_PENALTY = 10;    // one step of path in Evaluator
+    constexpr double EXTRA_WALL_WEIGHT = 8; // Evaluator gives a wall 2 points, Hard needs 10
+
+    // Only the walls that matter (see WallMap), then every pawn move
+    const auto candidateMoves = [](const QuoridorBoard &board)
+    {
+        vector<Move> moves = WallMap::candidateWalls(board);
+        for (const Position &cell : board.getValidMoves())
+        {
+            moves.push_back(Move{false, cell, {}});
+        }
+
+        return moves;
+    };
+
+    // Added to the evaluation so that Hard does not waste its walls
+    const auto wallBonus = [](const QuoridorBoard &board, Player player)
+    {
+        const Player opponent = (player == Player::Bottom) ? Player::Top : Player::Bottom;
+
+        return EXTRA_WALL_WEIGHT * (board.getWallsLeft(player) - board.getWallsLeft(opponent));
+    };
+}
+
 AlphaBetaAI::AlphaBetaAI(int timeLimitMs, int maxDepth)
     : timeLimitMs(timeLimitMs),
       maxDepth(maxDepth)
@@ -14,11 +44,12 @@ AlphaBetaAI::AlphaBetaAI(int timeLimitMs, int maxDepth)
 
 Move AlphaBetaAI::chooseMove(const QuoridorBoard &board)
 {
-    deadline = chrono::steady_clock::now()+ chrono::milliseconds(timeLimitMs);  // dealine time to get to before breaking 
+    deadline = chrono::steady_clock::now()+ chrono::milliseconds(timeLimitMs - SAFETY_MS);  // dealine time to get to before breaking 
 
     Player player = board.getCurrentPlayer(); // get whose turn 
+    memory.update(board);
 
-    vector<Move> moves = MoveGenerator::legalMoves(board); // generate all possible moves
+    vector<Move> moves = candidateMoves(board); // useful walls and pawn moves
 
     if (moves.empty())
         throw logic_error("No legal moves available");
@@ -47,7 +78,11 @@ Move AlphaBetaAI::chooseMove(const QuoridorBoard &board)
 
                 temp.applyMove(move);
 
-                double score = alphaBeta(temp, depth - 1,alpha, beta, player);
+                // Each earlier visit to a square costs one step, unless the move wins for certain
+                const double penalty = VISIT_PENALTY * memory.visits(move);
+                double score = alphaBeta(temp, depth - 1, alpha + penalty, beta, player);
+                if (score < WIN_SCORE)
+                    score -= penalty;
 
                 if (score > bestScore)
                 {
@@ -62,6 +97,17 @@ Move AlphaBetaAI::chooseMove(const QuoridorBoard &board)
                 throw SearchTimeout{};
 
             bestMove = currentBestMove;
+
+            // Search the best move first at the next depth, so more gets pruned
+            const auto best = find_if(moves.begin(), moves.end(), [&bestMove](const Move &move)
+            {
+                return move.isWall == bestMove.isWall && move.cell == bestMove.cell && move.wall == bestMove.wall;
+            });
+            rotate(moves.begin(), best, best + 1);
+
+            // A certain win cannot get better, so stop here
+            if (bestScore >= WIN_SCORE)
+                break;
         }
     }
     catch (const SearchTimeout &)
@@ -82,15 +128,15 @@ double AlphaBetaAI::alphaBeta(const QuoridorBoard &board,int depth,double alpha,
     if (winner.has_value())                   // winner ? add a huge score to the remaining depth 
     {           
         if (winner == player)
-            return 1000000 + depth;     // 1000000 + 5 > 1000000 +4
+            return WIN_SCORE + depth;     // 1000000 + 5 > 1000000 +4
         else
-            return -1000000 - depth;    // -1000000 - 5 < -1000000 -4
+            return -WIN_SCORE - depth;    // -1000000 - 5 < -1000000 -4
     }
 
     if (depth == 0)                     // another base case for recursion
-        return evaluator.evaluate(board, player);
+        return evaluator.evaluate(board, player) + wallBonus(board, player);
 
-    vector<Move> moves = MoveGenerator::legalMoves(board); // generate all possible moves
+    vector<Move> moves = candidateMoves(board); // useful walls and pawn moves
 
     orderMoves(board, moves); // order all possible moves on board 
 
@@ -165,7 +211,7 @@ void AlphaBetaAI::orderMoves(const QuoridorBoard &board, vector<Move> &moves)
 
         temp.applyMove(move); // make this move
 
-        double score = evaluator.evaluate(temp, player); // find score
+        double score = evaluator.evaluate(temp, player) + wallBonus(temp, player); // find score
 
         scoredMoves.push_back({score, move}); // push score
     }

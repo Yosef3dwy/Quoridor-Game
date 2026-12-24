@@ -5,6 +5,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
+find_package(Threads REQUIRED)
 find_package(Qt6 REQUIRED COMPONENTS Widgets Test)
 
 if(MSVC)
@@ -40,8 +41,10 @@ add_library(quoridor_ai STATIC
     AI/MoveGenerator.cpp
     AI/WallMap.h
     AI/WallMap.cpp
+    AI/VisitMemory.h
+    AI/VisitMemory.cpp
 )
-target_link_libraries(quoridor_ai PUBLIC quoridor_model)
+target_link_libraries(quoridor_ai PUBLIC quoridor_model Threads::Threads)
 set_target_properties(quoridor_ai PROPERTIES AUTOMOC OFF)
 
 # Saved games: plain C++, no Qt

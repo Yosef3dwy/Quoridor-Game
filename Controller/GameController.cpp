@@ -40,7 +40,6 @@ void GameController::run()
 void GameController::onNewGame(const GameSettings &settings)
 {
     this->settings = settings;
-    ai = settings.vsComputer ? createAI(settings.difficulty) : nullptr;
 
     view.showGame();
     onReset();
@@ -153,6 +152,9 @@ void GameController::onReset()
 {
     cancelComputerTurn();
     model.reset();
+
+    // A new AI, so it forgets the squares of the last game
+    ai = settings.vsComputer ? createAI(settings.difficulty) : nullptr;
     view.showMessage("");
     refresh();
 
@@ -245,11 +247,11 @@ unique_ptr<IAIPlayer> GameController::createAI(Difficulty difficulty)
 
     if (difficulty == Difficulty::Medium)
     {
-        return make_unique<MinimaxAI>(3);
+        return make_unique<MinimaxAI>(4);
     }
 
-    // Hard: 2000 ms per move, searching at most 10 moves ahead
-    return make_unique<AlphaBetaAI>(2000, 10);
+    // Hard: 2000 ms per move, searching at most 30 moves ahead
+    return make_unique<AlphaBetaAI>(2000, 30);
 }
 
 bool GameController::isComputerTurn() const

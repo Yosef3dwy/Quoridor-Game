@@ -1,14 +1,23 @@
 #include "AI/MinimaxAI.h"
 
 #include <algorithm>
+#include <atomic>
+#include <future>
 #include <limits>
 #include <optional>
 #include <stdexcept>
+#include <thread>
 #include <vector>
 
 #include "AI/WallMap.h"
 
 using namespace std;
+
+namespace
+{
+    constexpr double WIN_SCORE = 1000000;
+    constexpr double VISIT_PENALTY = 10; // one step of path in Evaluator
+}
 
 MinimaxAI::MinimaxAI(int depth)
     : depth(depth)
@@ -18,6 +27,7 @@ MinimaxAI::MinimaxAI(int depth)
 Move MinimaxAI::chooseMove(const QuoridorBoard &board)
 {
     const Player currPlayer = board.getCurrentPlayer();
+    this->memory.update(board);
 
     // Pawn moves first, so a wall is only chosen when it scores strictly higher
     vector<Move> moves;
@@ -30,12 +40,10 @@ Move MinimaxAI::chooseMove(const QuoridorBoard &board)
         moves.push_back(wallMove);
     }
 
-    Move bestMove = moves.at(0);
-    double bestMoveVal = -numeric_limits<double>::infinity();
-
+    // Play each move on its own copy, so nothing has to be undone
+    vector<QuoridorBoard> children;
     for (const Move &move : moves)
     {
-        // Try the move on a fresh copy, so nothing has to be undone
         QuoridorBoard child = board.searchCopy();
         child.applyMove(move);
 
@@ -44,17 +52,44 @@ Move MinimaxAI::chooseMove(const QuoridorBoard &board)
         {
             return move;
         }
+        children.push_back(child);
+    }
 
-        const double moveVal = this->minimax(child, this->depth - 1, currPlayer);
-
-        if (moveVal > bestMoveVal)
+    // The moves do not depend on each other, so several threads share them.
+    // Each thread takes the next unscored move until none are left
+    vector<double> scores(moves.size());
+    atomic<size_t> nextMove{0};
+    const auto scoreMoves = [&]
+    {
+        for (size_t i = nextMove++; i < children.size(); i = nextMove++)
         {
-            bestMoveVal = moveVal;
-            bestMove = move;
+            scores.at(i) = this->minimax(children.at(i), this->depth - 1, currPlayer);
+        }
+    };
+
+    // Leave one core free for the window
+    const size_t cores = max(2u, thread::hardware_concurrency()) - 1;
+    vector<future<void>> workers;
+    for (size_t i = 0; i < min(cores, children.size()); i++)
+    {
+        workers.push_back(async(launch::async, scoreMoves));
+    }
+    for (future<void> &worker : workers)
+    {
+        worker.get();
+    }
+
+    // Each earlier visit to a square costs one step, unless the move wins for certain
+    for (size_t i = 0; i < moves.size(); i++)
+    {
+        if (scores.at(i) < WIN_SCORE)
+        {
+            scores.at(i) -= VISIT_PENALTY * this->memory.visits(moves.at(i));
         }
     }
 
-    return bestMove;
+    // The first of the highest scores, so the result never depends on the threads
+    return moves.at(max_element(scores.begin(), scores.end()) - scores.begin());
 }
 
 double MinimaxAI::minimax(const QuoridorBoard &board, int depth, Player player)

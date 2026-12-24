@@ -6,6 +6,7 @@
 
 #include "AI/Evaluator.h"
 #include "AI/IAIPlayer.h"
+#include "AI/VisitMemory.h"
 
 class AlphaBetaAI : public IAIPlayer
 {
@@ -22,6 +23,7 @@ private:
     int timeLimitMs;
     int maxDepth;
     Evaluator evaluator;
+    VisitMemory memory;
     std::chrono::steady_clock::time_point deadline;
 };
 

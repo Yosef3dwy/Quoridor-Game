@@ -1,7 +1,6 @@
 #include "Model/QuoridorBoard.h"
 
 #include <algorithm>
-#include <queue>
 
 using namespace std;
 
@@ -21,6 +20,12 @@ QuoridorBoard::QuoridorBoard()
     this->reset();
 }
 
+QuoridorBoard::QuoridorBoard(const State &state)
+    : state(state),
+      keepHistory(false)
+{
+}
+
 void QuoridorBoard::reset()
 {
     // Open the whole grid, then fill the outer border
@@ -38,6 +43,13 @@ void QuoridorBoard::reset()
     this->state.wallsLeft = {WALLS_PER_PLAYER, WALLS_PER_PLAYER};
     this->state.walls.clear();
     this->state.currentPlayer = Player::Bottom;
+
+    // Shortest paths on the empty board
+    for (int player = 0; player < 2; player++)
+    {
+        this->state.paths.at(player) =
+            pathLength(this->state.grid, this->state.pawns.at(player), GOAL_ROWS.at(player));
+    }
 
     // Forget the history
     this->undoStack.clear();
@@ -59,7 +71,12 @@ void QuoridorBoard::movePawn(int row, int col)
 
     this->saveState();
     this->redoStack.clear();
-    this->state.pawns.at(static_cast<int>(this->state.currentPlayer)) = Position{row, col};
+    const int mover = static_cast<int>(this->state.currentPlayer);
+    this->state.pawns.at(mover) = Position{row, col};
+
+    // Only the pawn that moved needs a new path
+    this->state.paths.at(mover) =
+        pathLength(this->state.grid, this->state.pawns.at(mover), GOAL_ROWS.at(mover));
 
     // The winning move does not pass the turn
     if (!this->getWinner().has_value())
@@ -92,19 +109,40 @@ void QuoridorBoard::placeWall(Orientation o, int row, int col)
         throw InvalidMoveException("Wall overlaps or crosses another wall");
     }
 
-    // Only the path rule can still fail here
-    if (!this->canPlaceWall(o, row, col))
+    // Try the wall on a copy of the grid
+    Grid grid = this->state.grid;
+    for (const Position &slot : wallSlots(o, row, col))
     {
-        throw InvalidMoveException("Wall would block a player's path");
+        grid.at(slot.row).at(slot.col) = true;
+    }
+
+    // A path the wall does not cut stays the shortest, so only cut paths are searched again
+    array<vector<Position>, 2> newPaths;
+    array<bool, 2> isCut{};
+    for (int player = 0; player < 2; player++)
+    {
+        isCut.at(player) = !isPathOpen(grid, this->state.paths.at(player));
+        if (isCut.at(player))
+        {
+            newPaths.at(player) = pathLength(grid, this->state.pawns.at(player), GOAL_ROWS.at(player));
+            if (newPaths.at(player).empty())
+            {
+                throw InvalidMoveException("Wall would block a player's path");
+            }
+        }
     }
 
     this->saveState();
     this->redoStack.clear();
 
-    // Block the wall's slots and pass the turn
-    for (const Position &slot : wallSlots(o, row, col))
+    // Keep the new grid and paths, then pass the turn
+    this->state.grid = grid;
+    for (int player = 0; player < 2; player++)
     {
-        this->state.grid.at(slot.row).at(slot.col) = true;
+        if (isCut.at(player))
+        {
+            this->state.paths.at(player) = move(newPaths.at(player));
+        }
     }
     this->state.walls.push_back(Wall{o, row, col});
     this->state.wallsLeft.at(static_cast<int>(this->state.currentPlayer))--;
@@ -127,10 +165,8 @@ void QuoridorBoard::applyMove(const Move &move)
 
 QuoridorBoard QuoridorBoard::searchCopy() const
 {
-    // A new board has empty stacks; only the current state is copied over
-    QuoridorBoard copy;
-    copy.state = this->state;
-    return copy;
+    // Only the current state is copied, and the copy does not record its moves
+    return QuoridorBoard(this->state);
 }
 
 vector<Position> QuoridorBoard::getValidMoves() const
@@ -212,7 +248,9 @@ bool QuoridorBoard::canPlaceWall(Orientation o, int row, int col) const
 
     for (int player = 0; player < 2; player++)
     {
-        if (pathLength(grid, this->state.pawns.at(player), GOAL_ROWS.at(player)).empty())
+        // Search again only if the wall cuts this player's known path
+        if (!isPathOpen(grid, this->state.paths.at(player))
+            && pathLength(grid, this->state.pawns.at(player), GOAL_ROWS.at(player)).empty())
         {
             return false;
         }
@@ -259,11 +297,9 @@ vector<Move> QuoridorBoard::getMoves() const
     return moves;
 }
 
-vector<Position> QuoridorBoard::getPathLength(Player player) const
+const vector<Position> &QuoridorBoard::getPathLength(Player player) const
 {
-    const int index = static_cast<int>(player);
-
-    return pathLength(this->state.grid, this->state.pawns.at(index), GOAL_ROWS.at(index));
+    return this->state.paths.at(static_cast<int>(player));
 }
 
 Player QuoridorBoard::getCurrentPlayer() const
@@ -355,6 +391,20 @@ bool QuoridorBoard::isWallFree(const Grid &grid, Orientation o, int row, int col
     return true;
 }
 
+bool QuoridorBoard::isPathOpen(const Grid &grid, const vector<Position> &path)
+{
+    // Every step of the path must still be free of walls
+    for (size_t i = 1; i < path.size(); i++)
+    {
+        if (!isOpen(grid, path.at(i - 1), path.at(i)))
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 vector<Position> QuoridorBoard::pathLength(
     const Grid &grid,
     const Position &start,
@@ -363,15 +413,17 @@ vector<Position> QuoridorBoard::pathLength(
     array<array<bool, 9>, 9> visited{};
     array<array<Position, 9>, 9> parent;
 
-    queue<Position> frontier;
+    // Every cell enters the queue once, so a fixed array is enough
+    array<Position, 81> frontier;
+    size_t head = 0;
+    size_t tail = 0;
 
-    frontier.push(start);
+    frontier.at(tail++) = start;
     visited.at(start.row).at(start.col) = true;
 
-    while (!frontier.empty())
+    while (head < tail)
     {
-        Position cell = frontier.front();
-        frontier.pop();
+        const Position cell = frontier.at(head++);
 
         if (cell.row == goalRow)
         {
@@ -403,7 +455,7 @@ vector<Position> QuoridorBoard::pathLength(
                 visited.at(next.row).at(next.col) = true;
                 parent.at(next.row).at(next.col) = cell;
 
-                frontier.push(next);
+                frontier.at(tail++) = next;
             }
         }
     }
@@ -413,5 +465,9 @@ vector<Position> QuoridorBoard::pathLength(
 
 void QuoridorBoard::saveState()
 {
-    this->undoStack.push_back(this->state);
+    // Boards used by the AI never undo, so they skip this copy
+    if (this->keepHistory)
+    {
+        this->undoStack.push_back(this->state);
+    }
 }

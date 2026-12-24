@@ -31,7 +31,7 @@ public:
     int getWallsLeft(Player player) const;
     std::vector<Wall> getWalls() const;
     std::vector<Move> getMoves() const;
-    std::vector<Position> getPathLength(Player player) const;
+    const std::vector<Position> &getPathLength(Player player) const;
     Player getCurrentPlayer() const;
     std::optional<Player> getWinner() const;
 
@@ -51,19 +51,25 @@ private:
         std::array<Position, 2> pawns;
         std::array<int, 2> wallsLeft;
         std::vector<Wall> walls;
+        std::array<std::vector<Position>, 2> paths; // a shortest path for each player
         Player currentPlayer;
     };
+
+    // For searchCopy: a board with this state that keeps no history
+    explicit QuoridorBoard(const State &state);
 
     // Helpers
     static bool isOpen(const Grid &grid, const Position &from, const Position &to);
     static std::array<Position, 3> wallSlots(Orientation o, int row, int col);
     static bool isWallFree(const Grid &grid, Orientation o, int row, int col);
+    static bool isPathOpen(const Grid &grid, const std::vector<Position> &path);
     static std::vector<Position> pathLength(const Grid &grid, const Position &start, int goalRow);
     void saveState();
 
     State state;
     std::vector<State> undoStack;
     std::vector<State> redoStack;
+    bool keepHistory = true;
 };
 
 #endif
