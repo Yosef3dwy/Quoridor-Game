@@ -1,11 +1,16 @@
 #include "AI/Evaluator.h"
 
-#include <stdexcept>
-
 using namespace std;
 
-double Evaluator::evaluate(const QuoridorBoard &, Player) const
+double Evaluator::evaluate(const QuoridorBoard &board, Player player) const
 {
-    // TODO: score from `player`'s side using the path-length difference; higher is better
-    throw logic_error("Not implemented: Evaluator::evaluate");
+    const Player opponent = (player == Player::Bottom) ? Player::Top : Player::Bottom;
+
+    double playerPath = board.getPathLength(player).size() - 1;
+    double opponentPath = board.getPathLength(opponent).size() - 1;
+
+    double playerWalls = board.getWallsLeft(player);
+    double opponentWalls = board.getWallsLeft(opponent);
+
+    return ((opponentPath - playerPath)*10 + (playerWalls - opponentWalls)*2);
 }
