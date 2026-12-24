@@ -56,7 +56,7 @@ The public `getPathLength(Player player)` returns the same vector, so the AI can
 
 ### Still to do
 1. Write the BFS in `pathLength`, recording which cell each cell was reached from.
-2. Use `WallMap::candidateWalls` (written) in `minimax`: it returns the legal walls that cross a shortest path or are near a pawn. Add the pawn moves from `getValidMoves`.
+2. Use `WallMap::candidateWalls` (written) in the other AIs that need it: `MinimaxAI` (written) already does this. It returns the legal walls that cross the opponent's shortest path or are near either pawn, and nothing when the current player has no walls left.
    `WallMap` is a separate class for now. It will move into the AI facade.
 
 ## BFS reduction per node (not implemented)
@@ -66,7 +66,7 @@ Run the BFS once at the start of each node, not once for every wall candidate be
 "Once" means one shortest path for each player.
 
 ### Today
-`WallMap::candidateWalls` finds both paths, then calls `canPlaceWall` for every candidate. `canPlaceWall` runs the BFS again for both players.
+`WallMap::candidateWalls` finds the opponent's path, then calls `canPlaceWall` for every candidate. `canPlaceWall` runs the BFS again for both players.
 
 ### Plan
 Reuse the two paths found at the start of the node:

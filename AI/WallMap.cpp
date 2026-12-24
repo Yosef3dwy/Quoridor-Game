@@ -4,21 +4,20 @@
 
 using namespace std;
 
-namespace
-{
-    // Cells around the pawn that the box reaches in each direction
-    constexpr int BOX_RADIUS = 1;
-}
-
 vector<Move> WallMap::candidateWalls(const QuoridorBoard &board)
 {
-    // Rule 1 (crosses a path) OR rule 2 (near a pawn), for both players
-    bitset<128> mask;
-    for (Player player : {Player::Bottom, Player::Top})
+    const Player current = board.getCurrentPlayer();
+    if (board.getWallsLeft(current) == 0)
     {
-        mask |= wallsCutting(board.getPathLength(player));
-        mask |= wallsNear(board.getPawn(player));
+        return {};
     }
+
+    const Player opponent = (current == Player::Bottom) ? Player::Top : Player::Bottom;
+
+    // Rule 1 (crosses the opponent's path) OR rule 2 (near either pawn)
+    bitset<128> mask = wallsCutting(board.getPathLength(opponent));
+    mask |= wallsNear(board.getPawn(current));
+    mask |= wallsNear(board.getPawn(opponent));
 
     // Turn each set bit back into a wall, keeping only the legal ones
     vector<Move> moves;
@@ -80,10 +79,10 @@ bitset<128> WallMap::wallsNear(const Position &pawn)
 {
     bitset<128> near;
 
-    // Every wall touching a cell of the box, both directions
-    for (int row = pawn.row - BOX_RADIUS - 1; row <= pawn.row + BOX_RADIUS; row++)
+    // Every wall touching the 3x3 cells around the pawn, both directions
+    for (int row = pawn.row - 2; row <= pawn.row + 1; row++)
     {
-        for (int col = pawn.col - BOX_RADIUS - 1; col <= pawn.col + BOX_RADIUS; col++)
+        for (int col = pawn.col - 2; col <= pawn.col + 1; col++)
         {
             // Skip walls that would be off the board
             if (row >= 0 && row < 8 && col >= 0 && col < 8)
