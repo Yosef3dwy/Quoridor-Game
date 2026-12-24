@@ -4,6 +4,7 @@
 #include <QMainWindow>
 
 #include "View/IGameView.h"
+#include "View/Theme.h"
 
 class GameScreen;
 class MenuScreen;
@@ -29,11 +30,14 @@ public:
 
 private:
     void connectSignals();
+    void buildThemeBar();
+    void applyTheme();
 
     IViewListener *listener;
     QStackedWidget *stack;
     MenuScreen *menu;
     GameScreen *game;
+    Theme theme;
 };
 
 #endif

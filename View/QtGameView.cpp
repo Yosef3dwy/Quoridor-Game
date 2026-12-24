@@ -1,7 +1,11 @@
 #include "View/QtGameView.h"
 
+#include <QAction>
+#include <QColorDialog>
 #include <QMessageBox>
+#include <QPixmap>
 #include <QStackedWidget>
+#include <QToolBar>
 
 #include "View/BoardWidget.h"
 #include "View/GameScreen.h"
@@ -11,27 +15,7 @@ using namespace std;
 
 namespace
 {
-    // Dark theme for the whole window and its dialogs
-    const char *const STYLE_SHEET = R"(
-        QWidget { background-color: #1e1f22; color: #e6e6e6; font-size: 14px; }
-        QLabel#title { font-size: 40px; font-weight: bold; color: #d9a441; }
-        QLabel#playerPanel, QLabel#messageBar {
-            background-color: #2b2d31; border-radius: 8px; padding: 10px;
-        }
-        QLabel#playerPanel { border: 2px solid #2b2d31; }
-        QLabel#playerPanel[player="0"] { color: #4ea1ff; }
-        QLabel#playerPanel[player="1"] { color: #ff6b6b; }
-        QLabel#playerPanel[current="true"] { font-weight: bold; }
-        QLabel#playerPanel[player="0"][current="true"] { border-color: #4ea1ff; }
-        QLabel#playerPanel[player="1"][current="true"] { border-color: #ff6b6b; }
-        QLabel#messageBar[error="true"] { color: #ff5555; }
-        QPushButton, QComboBox {
-            background-color: #2b2d31; border: 1px solid #4a4d55; border-radius: 6px; padding: 8px 14px;
-        }
-        QPushButton:hover, QComboBox:hover { border-color: #d9a441; }
-        QPushButton:pressed { background-color: #3a3d43; }
-        QPushButton:disabled, QComboBox:disabled, QLabel:disabled { color: #6b6e75; border-color: #33353a; }
-    )";
+    constexpr int SWATCH_SIZE = 16;
 }
 
 QtGameView::QtGameView(QWidget *parent)
@@ -42,7 +26,6 @@ QtGameView::QtGameView(QWidget *parent)
       game(new GameScreen(this))
 {
     this->setWindowTitle("Quoridor");
-    this->setStyleSheet(STYLE_SHEET);
 
     // The menu is added first, so it shows at start-up
     this->stack->addWidget(this->menu);
@@ -51,6 +34,8 @@ QtGameView::QtGameView(QWidget *parent)
     this->resize(900, 650);
 
     this->connectSignals();
+    this->buildThemeBar();
+    this->applyTheme();
 }
 
 void QtGameView::setListener(IViewListener *listener)
@@ -166,4 +151,89 @@ void QtGameView::connectSignals()
             this->listener->onMainMenu();
         }
     });
+}
+
+void QtGameView::buildThemeBar()
+{
+    // A toolbar belongs to the window, so it shows on the menu and in the game
+    QToolBar *bar = this->addToolBar("Appearance");
+    bar->setMovable(false);
+    bar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    // Without this, a right-click could hide the toolbar for good
+    bar->toggleViewAction()->setEnabled(false);
+
+    QAction *mode = bar->addAction("Dark mode");
+    connect(mode, &QAction::triggered, this, [this, mode]
+    {
+        this->theme.dark = !this->theme.dark;
+        mode->setText(this->theme.dark ? "Light mode" : "Dark mode");
+        this->applyTheme();
+    });
+
+    // One button per colour: open a picker and store the choice
+    const auto addPicker = [this, bar](const QString &name, QColor *target)
+    {
+        // The icon is a small square of the current colour
+        QAction *action = bar->addAction(name);
+        const auto updateIcon = [action, target]
+        {
+            QPixmap swatch(SWATCH_SIZE, SWATCH_SIZE);
+            swatch.fill(*target);
+            action->setIcon(swatch);
+        };
+        updateIcon();
+
+        connect(action, &QAction::triggered, this, [this, name, target, updateIcon]
+        {
+            const QColor color = QColorDialog::getColor(*target, this, name);
+            if (!color.isValid())
+            {
+                // The player pressed Cancel
+                return;
+            }
+
+            // The two pawns must stay different, or nobody can tell them apart
+            const bool isPawn = target == &this->theme.players.at(0) || target == &this->theme.players.at(1);
+            if (isPawn && (color == this->theme.players.at(0) || color == this->theme.players.at(1)) && color != *target)
+            {
+                QMessageBox::warning(this, name, "The other player already uses this colour.");
+                return;
+            }
+
+            *target = color;
+            updateIcon();
+            this->applyTheme();
+        });
+    };
+
+    addPicker("Accent colour", &this->theme.accent);
+    addPicker("Player 1 colour", &this->theme.players.at(0));
+    addPicker("Player 2 colour", &this->theme.players.at(1));
+    addPicker("Wall colour", &this->theme.wall);
+}
+
+void QtGameView::applyTheme()
+{
+    // %1 = window, %2 = text, %3 = panel, %4 = accent, %5 and %6 = players
+    const QString style = QString(R"(
+        QWidget { background-color: %1; color: %2; font-size: 14px; }
+        QLabel#title { font-size: 40px; font-weight: bold; color: %4; }
+        QLabel#playerPanel, QLabel#messageBar { background-color: %3; border-radius: 8px; padding: 10px; }
+        QLabel#playerPanel { border: 2px solid %3; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+        QLabel#playerPanel[player="0"] { border-left: 14px solid %5; }
+        QLabel#playerPanel[player="1"] { border-left: 14px solid %6; }
+        QLabel#playerPanel[current="true"] { font-weight: bold; border-top-color: %4;
+            border-right-color: %4; border-bottom-color: %4; }
+        QLabel#messageBar[error="true"] { color: #e0245e; }
+        QPushButton, QComboBox, QToolButton {
+            background-color: %3; border: 1px solid %4; border-radius: 6px; padding: 8px 14px;
+        }
+        QPushButton:hover, QComboBox:hover, QToolButton:hover { border-width: 2px; }
+        QPushButton:disabled, QComboBox:disabled, QLabel:disabled { color: #7f8aa3; }
+    )")
+        .arg(this->theme.window().name(), this->theme.text().name(), this->theme.panel().name(),
+             this->theme.accent.name(), this->theme.players.at(0).name(), this->theme.players.at(1).name());
+
+    this->setStyleSheet(style);
+    this->game->boardWidget()->setTheme(this->theme);
 }

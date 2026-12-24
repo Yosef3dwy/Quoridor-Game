@@ -7,6 +7,7 @@
 #include <QRectF>
 #include <QWidget>
 
+#include "View/Theme.h"
 #include "View/ViewTypes.h"
 
 class BoardWidget : public QWidget
@@ -19,6 +20,7 @@ public:
     void setState(const GameViewState &state);
     void setPreview(const std::optional<Wall> &wall, bool legal);
     void setInputEnabled(bool enabled);
+    void setTheme(const Theme &theme);
 
 signals:
     void cellClicked(const Position &cell);
@@ -38,6 +40,7 @@ private:
     std::optional<Wall> wallAt(const QPointF &pixel) const;
 
     GameViewState state;
+    Theme theme;
     std::optional<Wall> preview;
     bool previewLegal;
     bool inputEnabled;

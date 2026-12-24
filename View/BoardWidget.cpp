@@ -20,12 +20,8 @@ namespace
     constexpr double MOVE_RADIUS = 0.16;
     constexpr double BOARD_UNITS = BOARD_SIZE + WALL_RANGE * GAP + 2 * MARGIN;
 
-    const QColor BOARD_COLOR("#2b2d31");
-    const QColor CELL_COLOR("#3a3d43");
-    const QColor WALL_COLOR("#d9a441");
     const QColor LEGAL_COLOR(80, 220, 120, 140);
     const QColor ILLEGAL_COLOR(255, 80, 80, 140);
-    const array<QColor, 2> PLAYER_COLORS = {QColor("#4ea1ff"), QColor("#ff6b6b")};
 }
 
 BoardWidget::BoardWidget(QWidget *parent)
@@ -43,6 +39,12 @@ void BoardWidget::setState(const GameViewState &state)
 {
     this->state = state;
     this->update();
+}
+
+void BoardWidget::setTheme(const Theme &theme)
+{
+    this->theme = theme;
+    this->update(); // ask Qt to repaint with the new colours
 }
 
 void BoardWidget::setPreview(const optional<Wall> &wall, bool legal)
@@ -77,11 +79,11 @@ void BoardWidget::paintEvent(QPaintEvent *)
     const QRectF board = this->cellRect(Position{0, 0})
                              .united(this->cellRect(Position{BOARD_SIZE - 1, BOARD_SIZE - 1}))
                              .adjusted(-margin, -margin, margin, margin);
-    painter.setBrush(BOARD_COLOR);
+    painter.setBrush(this->theme.board());
     painter.drawRoundedRect(board, margin, margin);
 
     // Cells
-    painter.setBrush(CELL_COLOR);
+    painter.setBrush(this->theme.cell());
     for (int row = 0; row < BOARD_SIZE; row++)
     {
         for (int col = 0; col < BOARD_SIZE; col++)
@@ -91,8 +93,8 @@ void BoardWidget::paintEvent(QPaintEvent *)
     }
 
     // Valid moves of the current player
-    QColor moveColor = PLAYER_COLORS.at(static_cast<int>(this->state.currentPlayer));
-    moveColor.setAlpha(120);
+    QColor moveColor = this->theme.accent;
+    moveColor.setAlpha(170);
     painter.setBrush(moveColor);
     for (const Position &move : this->state.validMoves)
     {
@@ -102,13 +104,16 @@ void BoardWidget::paintEvent(QPaintEvent *)
     // Pawns
     for (int player = 0; player < 2; player++)
     {
-        painter.setBrush(PLAYER_COLORS.at(player));
+        // The accent outline keeps white and black pawns visible on any board
+        painter.setPen(QPen(this->theme.accent, 0.07 * cellSize));
+        painter.setBrush(this->theme.players.at(player));
         painter.drawEllipse(this->cellRect(this->state.pawns.at(player)).center(),
                             PAWN_RADIUS * cellSize, PAWN_RADIUS * cellSize);
     }
 
     // Placed walls
-    painter.setBrush(WALL_COLOR);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(this->theme.wall);
     for (const Wall &wall : this->state.walls)
     {
         painter.drawRoundedRect(this->wallRect(wall), 2, 2);

@@ -133,11 +133,23 @@ package "View interface (no Qt)" {
 }
 
 package "Qt View" {
+  class Theme <<struct>> {
+    +dark : bool
+    +accent : QColor
+    +players : array<QColor, 2>
+    +wall : QColor
+    +window() : QColor
+    +panel() : QColor
+    +board() : QColor
+    +cell() : QColor
+    +text() : QColor
+  }
   class QtGameView <<QMainWindow>> {
     - listener : IViewListener*
     - stack : QStackedWidget*
     - menu : MenuScreen*
     - game : GameScreen*
+    - theme : Theme
     +QtGameView(parent : QWidget*)
     .. from IGameView ..
     +setListener(listener : IViewListener*) : void
@@ -152,6 +164,8 @@ package "Qt View" {
     +setInputEnabled(enabled : bool) : void
     .. own private members ..
     - connectSignals() : void
+    - buildThemeBar() : void
+    - applyTheme() : void
   }
   class MenuScreen <<QWidget>> {
     - modeBox : QComboBox*
@@ -187,9 +201,11 @@ package "Qt View" {
     - previewLegal : bool
     - inputEnabled : bool
     - hovered : optional<Wall>
+    - theme : Theme
     +BoardWidget(parent : QWidget*)
     +setState(state : GameViewState) : void
     +setPreview(wall : optional<Wall>, legal : bool) : void
+    +setTheme(theme : Theme) : void
     +setInputEnabled(enabled : bool) : void
     # paintEvent(e : QPaintEvent*) : void
     # mouseMoveEvent(e : QMouseEvent*) : void
@@ -228,6 +244,8 @@ package "Controller (empty skeleton)" {
     - createAI(difficulty : Difficulty) : unique_ptr<IAIPlayer>
     - isComputerTurn() : bool
     - playComputerTurn() : void
+    - cancelComputerTurn() : void
+    - turnId : int
   }
 }
 
@@ -296,6 +314,8 @@ QtGameView ..|> IGameView
 QtGameView *-- MenuScreen
 QtGameView *-- GameScreen
 GameScreen *-- BoardWidget
+QtGameView *-- Theme
+BoardWidget *-- Theme
 QuoridorBoardTest ..> QuoridorBoard : tests
 
 GreedyAI ..|> IAIPlayer

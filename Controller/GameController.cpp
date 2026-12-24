@@ -1,7 +1,7 @@
 #include "Controller/GameController.h"
 
 #include <QCoreApplication>
-#include <QEventLoop>
+#include <QTimer>
 
 #include "AI/AlphaBetaAI.h"
 #include "AI/GreedyAI.h"
@@ -9,10 +9,17 @@
 
 using namespace std;
 
+namespace
+{
+    constexpr int EASY_DELAY_MS = 1000;
+    constexpr int REPAINT_DELAY_MS = 50;
+}
+
 GameController::GameController(QuoridorBoard &model, IGameView &view)
     : model(model),
       view(view),
-      settings{}
+      settings{},
+      turnId(0)
 {
 }
 
@@ -46,6 +53,8 @@ void GameController::onCellClicked(const Position &cell)
         return;
     }
 
+    // Remove any old error
+    view.showMessage("");
     refresh();
 
     optional<Player> winner = model.getWinner();
@@ -92,8 +101,8 @@ void GameController::onWallClicked(const Wall &wall)
         return;
     }
 
-    view.clearWallPreview();
-
+    // Remove any old error
+    view.showMessage("");
     refresh();
 
     if (isComputerTurn())
@@ -134,6 +143,7 @@ void GameController::onRedo()
 
 void GameController::onReset()
 {
+    cancelComputerTurn();
     model.reset();
     view.showMessage("");
     refresh();
@@ -147,6 +157,7 @@ void GameController::onReset()
 
 void GameController::onMainMenu()
 {
+    cancelComputerTurn();
     view.showMenu();
 }
 
@@ -194,27 +205,57 @@ void GameController::playComputerTurn()
     {
         return;
     }
+
+    // Lock the board so the human cannot play for the computer
     this->view.setInputEnabled(false);
-    QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+    this->view.showMessage("Computer is thinking...");
 
-    try
+    // Easy answers at once, so make it wait; the others only need time to repaint
+    const int delay = this->settings.difficulty == Difficulty::Easy ? EASY_DELAY_MS : REPAINT_DELAY_MS;
+    const int myTurn = ++this->turnId;
+
+    // Returns at once, so the window stays alive while waiting
+    QTimer::singleShot(delay, [this, myTurn]
     {
-        const Move move = this->ai->chooseMove(this->model);
-        this->model.applyMove(move);
-    }
-    catch (const exception &e)
-    {
+        // Menu or a new game happened while we waited
+        if (myTurn != this->turnId)
+        {
+            return;
+        }
+
+        try
+        {
+            const Move move = this->ai->chooseMove(this->model);
+
+            // Clicks made during a long search must not count as the human's next move
+            QCoreApplication::processEvents();
+            if (myTurn != this->turnId)
+            {
+                return;
+            }
+
+            this->model.applyMove(move);
+            this->view.showMessage("");
+        }
+        catch (const exception &e)
+        {
+            this->view.showError(e.what());
+        }
+
         this->view.setInputEnabled(true);
-        this->view.showError(e.what());
-        return;
-    }
+        this->refresh();
 
-    this->refresh();
+        const optional<Player> winner = this->model.getWinner();
+        if (winner.has_value())
+        {
+            this->view.announceWinner(*winner);
+        }
+    });
+}
+
+void GameController::cancelComputerTurn()
+{
+    // A new number makes a waiting computer move do nothing
+    this->turnId++;
     this->view.setInputEnabled(true);
-
-    const optional<Player> winner = this->model.getWinner();
-    if (winner.has_value())
-    {
-        this->view.announceWinner(*winner);
-    }
 }

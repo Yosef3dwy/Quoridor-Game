@@ -44,10 +44,17 @@ add_library(quoridor_ai STATIC
 target_link_libraries(quoridor_ai PUBLIC quoridor_model)
 set_target_properties(quoridor_ai PROPERTIES AUTOMOC OFF)
 
+# The search is far too slow unoptimised, so optimise it in Debug builds too
+if(NOT MSVC)
+    target_compile_options(quoridor_model PRIVATE $<$<CONFIG:Debug>:-O2>)
+    target_compile_options(quoridor_ai PRIVATE $<$<CONFIG:Debug>:-O2>)
+endif()
+
 # The game
 add_executable(quoridor
     main.cpp
     View/ViewTypes.h
+    View/Theme.h
     View/IGameView.h
     View/IViewListener.h
     View/QtGameView.h

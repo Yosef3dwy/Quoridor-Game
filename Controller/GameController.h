@@ -30,11 +30,13 @@ private:
     std::unique_ptr<IAIPlayer> createAI(Difficulty difficulty);
     bool isComputerTurn() const;
     void playComputerTurn();
+    void cancelComputerTurn();
 
     QuoridorBoard &model;
     IGameView &view;
     GameSettings settings;
     std::unique_ptr<IAIPlayer> ai;
+    int turnId;
 };
 
 #endif
