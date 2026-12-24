@@ -1,5 +1,9 @@
 #include "Controller/GameController.h"
 
+#include "AI/AlphaBetaAI.h"
+#include "AI/GreedyAI.h"
+#include "AI/MinimaxAI.h"
+
 using namespace std;
 
 GameController::GameController(QuoridorBoard &model, IGameView &view)
@@ -11,13 +15,17 @@ GameController::GameController(QuoridorBoard &model, IGameView &view)
 
 void GameController::run()
 {
-    // TODO: call view.setListener(this), then show the menu
+    view.setListener(this);
+    view.showMenu();
 }
 
-void GameController::onNewGame(const GameSettings &)
+void GameController::onNewGame(const GameSettings &settings)
 {
-    // TODO: store the settings, reset the model, show the game screen and refresh
-    // TODO: create the AI, and move first if the human chose Player::Top
+    this->settings = settings;
+    ai = settings.vsComputer ? createAI(settings.difficulty) : nullptr;
+
+    view.showGame();
+    onReset();
 }
 
 void GameController::onCellClicked(const Position &cell)
@@ -91,36 +99,83 @@ void GameController::onWallClicked(const Wall &wall)
 
 void GameController::onUndo()
 {
-    // TODO: undo in the model and refresh
-    // TODO: against the computer, step until it is the human's turn again
+    model.undo();
+
+    // Against the computer, step back until it is the human's turn
+    while (isComputerTurn() && model.canUndo())
+    {
+        model.undo();
+    }
+
+    // No earlier human turn, so put the computer's move back
+    if (isComputerTurn())
+    {
+        model.redo();
+    }
+
+    refresh();
 }
 
 void GameController::onRedo()
 {
-    // TODO: redo in the model and refresh
-    // TODO: against the computer, step until it is the human's turn again
+    model.redo();
+
+    // Against the computer, step forward until it is the human's turn
+    while (isComputerTurn() && model.canRedo())
+    {
+        model.redo();
+    }
+
+    refresh();
 }
 
 void GameController::onReset()
 {
-    // TODO: reset the model, clear the message and refresh
+    model.reset();
+    view.showMessage("");
+    refresh();
+
+    // The computer moves first if the human chose Player::Top
+    if (isComputerTurn())
+    {
+        playComputerTurn();
+    }
 }
 
 void GameController::onMainMenu()
 {
-    // TODO: show the menu screen
+    view.showMenu();
 }
 
 void GameController::refresh()
 {
-    // TODO: build a GameViewState from the model and pass it to view.render
+    // Copy what the view draws out of the model
+    GameViewState state;
+    state.pawns = {model.getPawn(Player::Bottom), model.getPawn(Player::Top)};
+    state.wallsLeft = {model.getWallsLeft(Player::Bottom), model.getWallsLeft(Player::Top)};
+    state.walls = model.getWalls();
+    state.validMoves = model.getValidMoves();
+    state.currentPlayer = model.getCurrentPlayer();
+    state.canUndo = model.canUndo();
+    state.canRedo = model.canRedo();
+
+    view.render(state);
 }
 
-unique_ptr<IAIPlayer> GameController::createAI(Difficulty)
+unique_ptr<IAIPlayer> GameController::createAI(Difficulty difficulty)
 {
-    // TODO: Easy is GreedyAI, Medium is MinimaxAI with depth 3,
-    // Hard is AlphaBetaAI with 2000 ms
-    return nullptr;
+    if (difficulty == Difficulty::Easy)
+    {
+        return make_unique<GreedyAI>();
+    }
+
+    if (difficulty == Difficulty::Medium)
+    {
+        return make_unique<MinimaxAI>(3);
+    }
+
+    // Hard: 2000 ms per move, searching at most 10 moves ahead
+    return make_unique<AlphaBetaAI>(2000, 10);
 }
 
 bool GameController::isComputerTurn() const
