@@ -1,5 +1,4 @@
 #include "AI/AlphaBetaAI.h"
-#include "AI/WallMap.h"
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
@@ -12,13 +11,13 @@ namespace
 {
     constexpr int SAFETY_MS = 50;         // stop a little early so a move never passes the limit
     constexpr double WIN_SCORE = 1000000;
-    constexpr double VISIT_PENALTY = 10;    // one step of path in Evaluator
-    constexpr double EXTRA_WALL_WEIGHT = 8; // Evaluator gives a wall 2 points, Hard needs 10
+    constexpr double VISIT_PENALTY = 10;    // one step of path in AIFacade::evaluate
+    constexpr double EXTRA_WALL_WEIGHT = 8; // The facade gives a wall 2 points, Hard needs 10
 
-    // Only the walls that matter (see WallMap), then every pawn move
+    // Only the walls that matter (see AIFacade), then every pawn move
     const auto candidateMoves = [](const QuoridorBoard &board)
     {
-        vector<Move> moves = WallMap::candidateWalls(board);
+        vector<Move> moves = AIFacade::candidateWalls(board);
         for (const Position &cell : board.getValidMoves())
         {
             moves.push_back(Move{false, cell, {}});
@@ -47,7 +46,7 @@ Move AlphaBetaAI::chooseMove(const QuoridorBoard &board)
     deadline = chrono::steady_clock::now()+ chrono::milliseconds(timeLimitMs - SAFETY_MS);  // dealine time to get to before breaking 
 
     Player player = board.getCurrentPlayer(); // get whose turn 
-    memory.update(board);
+    facade.update(board);
 
     vector<Move> moves = candidateMoves(board); // useful walls and pawn moves
 
@@ -79,7 +78,7 @@ Move AlphaBetaAI::chooseMove(const QuoridorBoard &board)
                 temp.applyMove(move);
 
                 // Each earlier visit to a square costs one step, unless the move wins for certain
-                const double penalty = VISIT_PENALTY * memory.visits(move);
+                const double penalty = VISIT_PENALTY * facade.visits(move);
                 double score = alphaBeta(temp, depth - 1, alpha + penalty, beta, player);
                 if (score < WIN_SCORE)
                     score -= penalty;
@@ -134,7 +133,7 @@ double AlphaBetaAI::alphaBeta(const QuoridorBoard &board,int depth,double alpha,
     }
 
     if (depth == 0)                     // another base case for recursion
-        return evaluator.evaluate(board, player) + wallBonus(board, player);
+        return facade.evaluate(board, player) + wallBonus(board, player);
 
     vector<Move> moves = candidateMoves(board); // useful walls and pawn moves
 
@@ -211,7 +210,7 @@ void AlphaBetaAI::orderMoves(const QuoridorBoard &board, vector<Move> &moves)
 
         temp.applyMove(move); // make this move
 
-        double score = evaluator.evaluate(temp, player) + wallBonus(temp, player); // find score
+        double score = facade.evaluate(temp, player) + wallBonus(temp, player); // find score
 
         scoredMoves.push_back({score, move}); // push score
     }

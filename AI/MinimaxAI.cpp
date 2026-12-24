@@ -9,14 +9,12 @@
 #include <thread>
 #include <vector>
 
-#include "AI/WallMap.h"
-
 using namespace std;
 
 namespace
 {
     constexpr double WIN_SCORE = 1000000;
-    constexpr double VISIT_PENALTY = 10; // one step of path in Evaluator
+    constexpr double VISIT_PENALTY = 10; // one step of path in AIFacade::evaluate
 }
 
 MinimaxAI::MinimaxAI(int depth)
@@ -27,7 +25,7 @@ MinimaxAI::MinimaxAI(int depth)
 Move MinimaxAI::chooseMove(const QuoridorBoard &board)
 {
     const Player currPlayer = board.getCurrentPlayer();
-    this->memory.update(board);
+    this->facade.update(board);
 
     // Pawn moves first, so a wall is only chosen when it scores strictly higher
     vector<Move> moves;
@@ -35,7 +33,7 @@ Move MinimaxAI::chooseMove(const QuoridorBoard &board)
     {
         moves.push_back(Move{false, cell, Wall{}});
     }
-    for (const Move &wallMove : WallMap::candidateWalls(board))
+    for (const Move &wallMove : AIFacade::candidateWalls(board))
     {
         moves.push_back(wallMove);
     }
@@ -84,7 +82,7 @@ Move MinimaxAI::chooseMove(const QuoridorBoard &board)
     {
         if (scores.at(i) < WIN_SCORE)
         {
-            scores.at(i) -= VISIT_PENALTY * this->memory.visits(moves.at(i));
+            scores.at(i) -= VISIT_PENALTY * this->facade.visits(moves.at(i));
         }
     }
 
@@ -104,11 +102,11 @@ double MinimaxAI::minimax(const QuoridorBoard &board, int depth, Player player)
     // Depth limit reached: judge the position
     if (depth <= 0)
     {
-        return this->evaluator.evaluate(board, player);
+        return this->facade.evaluate(board, player);
     }
 
     // Walls worth trying, then every pawn move
-    vector<Move> moves = WallMap::candidateWalls(board);
+    vector<Move> moves = AIFacade::candidateWalls(board);
     for (const Position &cell : board.getValidMoves())
     {
         moves.push_back(Move{false, cell, Wall{}});

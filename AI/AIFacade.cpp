@@ -1,10 +1,23 @@
-#include "AI/WallMap.h"
+#include "AI/AIFacade.h"
 
 #include <algorithm>
 
 using namespace std;
 
-vector<Move> WallMap::candidateWalls(const QuoridorBoard &board)
+double AIFacade::evaluate(const QuoridorBoard &board, Player player) const
+{
+    const Player opponent = (player == Player::Bottom) ? Player::Top : Player::Bottom;
+
+    double playerPath = board.getPathLength(player).size() - 1;
+    double opponentPath = board.getPathLength(opponent).size() - 1;
+
+    double playerWalls = board.getWallsLeft(player);
+    double opponentWalls = board.getWallsLeft(opponent);
+
+    return ((opponentPath - playerPath)*10 + (playerWalls - opponentWalls)*2);
+}
+
+vector<Move> AIFacade::candidateWalls(const QuoridorBoard &board)
 {
     const Player current = board.getCurrentPlayer();
     if (board.getWallsLeft(current) == 0)
@@ -38,13 +51,13 @@ vector<Move> WallMap::candidateWalls(const QuoridorBoard &board)
     return moves;
 }
 
-int WallMap::wallIndex(Orientation o, int row, int col)
+int AIFacade::wallIndex(Orientation o, int row, int col)
 {
     // Horizontal walls are 0..63, vertical walls are 64..127
     return static_cast<int>(o) * 64 + row * 8 + col;
 }
 
-bitset<128> WallMap::wallsCutting(const vector<Position> &path)
+bitset<128> AIFacade::wallsCutting(const vector<Position> &path)
 {
     bitset<128> cuts;
 
@@ -75,7 +88,7 @@ bitset<128> WallMap::wallsCutting(const vector<Position> &path)
     return cuts;
 }
 
-bitset<128> WallMap::wallsNear(const Position &pawn)
+bitset<128> AIFacade::wallsNear(const Position &pawn)
 {
     bitset<128> near;
 
@@ -94,4 +107,25 @@ bitset<128> WallMap::wallsNear(const Position &pawn)
     }
 
     return near;
+}
+
+void AIFacade::update(const QuoridorBoard &board)
+{
+    // A new wall changes the routes, so old visits no longer matter
+    const size_t walls = board.getWalls().size();
+    if (walls != this->wallCount)
+    {
+        this->counts = {};
+        this->wallCount = walls;
+    }
+
+    // Count the square the pawn is standing on
+    const Position pawn = board.getPawn(board.getCurrentPlayer());
+    this->counts.at(pawn.row).at(pawn.col)++;
+}
+
+int AIFacade::visits(const Move &move) const
+{
+    // Placing a wall is never a repeat
+    return move.isWall ? 0 : this->counts.at(move.cell.row).at(move.cell.col);
 }

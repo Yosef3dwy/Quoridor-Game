@@ -35,14 +35,8 @@ add_library(quoridor_ai STATIC
     AI/MinimaxAI.cpp
     AI/AlphaBetaAI.h
     AI/AlphaBetaAI.cpp
-    AI/Evaluator.h
-    AI/Evaluator.cpp
-    AI/MoveGenerator.h
-    AI/MoveGenerator.cpp
-    AI/WallMap.h
-    AI/WallMap.cpp
-    AI/VisitMemory.h
-    AI/VisitMemory.cpp
+    AI/AIFacade.h
+    AI/AIFacade.cpp
 )
 target_link_libraries(quoridor_ai PUBLIC quoridor_model Threads::Threads)
 set_target_properties(quoridor_ai PROPERTIES AUTOMOC OFF)

@@ -1,20 +1,24 @@
 #include "AI/GreedyAI.h"
 
 #include <stdexcept>
-#include "AI/MoveGenerator.h"
 #include <limits>
 
 using namespace std;
 
 Move GreedyAI::chooseMove(const QuoridorBoard &board)
 {
-    const vector<Move> moves = MoveGenerator::legalMoves(board);
+    // Pawn moves only: Easy never places a wall
+    vector<Move> moves;
+    for (const Position &cell : board.getValidMoves())
+    {
+        moves.push_back(Move{false, cell, Wall{}});
+    }
     if (moves.empty())
     {
         throw logic_error("No legal moves available");
     }
 
-    memory.update(board);
+    facade.update(board);
     const Player player = board.getCurrentPlayer();
 
     Move bestMove = moves.at(0);
@@ -22,18 +26,11 @@ Move GreedyAI::chooseMove(const QuoridorBoard &board)
 
     for (const Move &move : moves)
     {
-     
-        if (move.isWall)
-        {
-            continue;
-        }
-
-
         QuoridorBoard child = board.searchCopy();
         child.applyMove(move);
         const int length = static_cast<int>(
     child.getPathLength(player).size()
-) - 1 + memory.visits(move);
+) - 1 + facade.visits(move);
 
         if (length < bestLength)
         {

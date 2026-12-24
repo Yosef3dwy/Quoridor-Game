@@ -1,4 +1,4 @@
-@startuml quoridor_class_diagram_v4
+@startuml quoridor_class_diagram
 title Quoridor - MVC Class Diagram (C++17 / Qt 6)
 
 skinparam classAttributeIconSize 0
@@ -300,12 +300,13 @@ package "AI (skeleton, no Qt)" {
     +chooseMove(board : const QuoridorBoard&) : Move
   }
   class GreedyAI {
+    - facade : AIFacade
     .. from IAIPlayer ..
     +chooseMove(board : const QuoridorBoard&) : Move
   }
   class MinimaxAI {
     - depth : int
-    - evaluator : Evaluator
+    - facade : AIFacade
     +MinimaxAI(depth : int)
     .. from IAIPlayer ..
     +chooseMove(board : const QuoridorBoard&) : Move
@@ -315,7 +316,7 @@ package "AI (skeleton, no Qt)" {
   class AlphaBetaAI {
     - timeLimitMs : int
     - maxDepth : int
-    - evaluator : Evaluator
+    - facade : AIFacade
     - deadline : steady_clock::time_point
     +AlphaBetaAI(timeLimitMs : int, maxDepth : int)
     .. from IAIPlayer ..
@@ -325,17 +326,16 @@ package "AI (skeleton, no Qt)" {
     - orderMoves(board : const QuoridorBoard&, moves : vector<Move>&) : void
     - isTimeUp() : bool
   }
-  class Evaluator {
+  class AIFacade {
+    - counts : array<array<int, 9>, 9>
+    - wallCount : size_t
     +evaluate(board : const QuoridorBoard&, player : Player) : double
-  }
-  class WallMap <<utility>> {
     +{static} candidateWalls(board : const QuoridorBoard&) : vector<Move>
+    +update(board : const QuoridorBoard&) : void
+    +visits(move : Move) : int
     -{static} wallIndex(o : Orientation, row : int, col : int) : int
     -{static} wallsCutting(path : vector<Position>) : bitset<128>
     -{static} wallsNear(pawn : Position) : bitset<128>
-  }
-  class MoveGenerator <<utility>> {
-    +{static} legalMoves(board : const QuoridorBoard&) : vector<Move>
   }
 }
 
@@ -374,14 +374,11 @@ AlphaBetaAI ..|> IAIPlayer
 GameController o-- "0..1" IAIPlayer : computer player
 IAIPlayer ..> QuoridorBoard : reads only
 IAIPlayer ..> Move : returns
-MinimaxAI *-- Evaluator
-AlphaBetaAI *-- Evaluator
-GreedyAI ..> MoveGenerator
-MinimaxAI ..> MoveGenerator
-AlphaBetaAI ..> MoveGenerator
-MinimaxAI ..> WallMap
-WallMap ..> QuoridorBoard : reads only
-WallMap ..> Move : returns
+GreedyAI *-- AIFacade
+MinimaxAI *-- AIFacade
+AlphaBetaAI *-- AIFacade
+AIFacade ..> QuoridorBoard : reads only
+AIFacade ..> Move : returns
 
 note right of QuoridorBoard
   Cells are (row, col), 0..8. Walls are (row, col), 0..7.
