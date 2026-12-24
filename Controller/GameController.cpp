@@ -1,5 +1,6 @@
 #include "Controller/GameController.h"
-
+#include <QCoreApplication>
+#include <QEventLoop>
 using namespace std;
 
 GameController::GameController(QuoridorBoard &model, IGameView &view)
@@ -125,13 +126,38 @@ unique_ptr<IAIPlayer> GameController::createAI(Difficulty)
 
 bool GameController::isComputerTurn() const
 {
-    // TODO: game is against the computer, not over, and the current player is not humanPlayer
-    return false;
+     return this->settings.vsComputer
+        && this->model.getWinner() == -1
+        && this->model.getCurrentPlayer() != this->settings.humanPlayer;
 }
 
 void GameController::playComputerTurn()
 {
-    // TODO: disable input, let the view repaint, call chooseMove, applyMove, refresh, enable input.
-    // A direct call freezes the window while the AI thinks; if it runs on another thread,
-    // ignore results that arrive after Reset or Menu
+     if (!this->isComputerTurn() || !this->ai)
+    {
+        return;
+    }
+    this->view.setInputEnabled(false);
+    QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+
+    try
+    {
+        const Move move = this->ai->chooseMove(this->model);
+        this->model.applyMove(move);
+    }
+    catch (const exception &e)
+    {
+        this->view.setInputEnabled(true);
+        this->view.showError(e.what());
+        return;
+    }
+
+    this->refresh();
+    this->view.setInputEnabled(true);
+
+    const int winner = this->model.getWinner();
+    if (winner != -1)
+    {
+        this->view.announceWinner(winner);
+    }
 }

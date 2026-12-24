@@ -29,7 +29,7 @@ public:
     Position getPawn(int player) const;
     int getWallsLeft(int player) const;
     std::vector<Wall> getWalls() const;
-    int getPathLength(int player) const;
+    std::vector<Position> getPathLength(int player) const;
     int getCurrentPlayer() const;
     int getWinner() const;
 
@@ -56,7 +56,7 @@ private:
     static bool isOpen(const Grid &grid, const Position &from, const Position &to);
     static std::array<Position, 3> wallSlots(Orientation o, int row, int col);
     static bool isWallFree(const Grid &grid, Orientation o, int row, int col);
-    static int pathLength(const Grid &grid, const Position &start, int goalRow);
+    static std::vector<Position> pathLength(const Grid &grid,const Position &start,int goalRow);
     void saveState();
 
     State state;

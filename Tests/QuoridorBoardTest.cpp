@@ -314,12 +314,14 @@ void QuoridorBoardTest::pathBlockedForPlayerOne()
 void QuoridorBoardTest::pathLengths()
 {
     QuoridorBoard board;
-    QCOMPARE(board.getPathLength(0), 8);
-    QCOMPARE(board.getPathLength(1), 8);
+
+    QCOMPARE(board.getPathLength(0).size(), size_t(9));
+    QCOMPARE(board.getPathLength(1).size(), size_t(9));
 
     // One wall in front of player 0 costs one extra step
     board.placeWall(H, 7, 4);
-    QCOMPARE(board.getPathLength(0), 9);
+
+    QCOMPARE(board.getPathLength(0).size(), size_t(10));
 }
 
 void QuoridorBoardTest::failedActionsChangeNothing()

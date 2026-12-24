@@ -1,0 +1,26 @@
+
+# Build directories
+build/
+cmake-build-*/
+
+# Qt Creator user-specific files
+*.user
+*.user.*
+
+# IDE files
+.idea/
+.vscode/
+
+# CMake generated files
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+
+# Executables and compiled files
+*.exe
+*.obj
+*.o
+*.a
+*.dll
+*.lib

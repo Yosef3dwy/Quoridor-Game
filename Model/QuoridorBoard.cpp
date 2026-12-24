@@ -1,7 +1,7 @@
 #include "Model/QuoridorBoard.h"
 
 #include <algorithm>
-
+#include <queue>
 using namespace std;
 
 namespace
@@ -208,12 +208,12 @@ bool QuoridorBoard::canPlaceWall(Orientation o, int row, int col) const
     }
 
     for (int player = 0; player < 2; player++)
+{
+    if (pathLength(grid,this->state.pawns.at(player),GOAL_ROWS.at(player)).empty())
     {
-        if (pathLength(grid, this->state.pawns.at(player), GOAL_ROWS.at(player)) == -1)
-        {
-            return false;
-        }
+        return false;
     }
+}
 
     return true;
 }
@@ -233,9 +233,9 @@ vector<Wall> QuoridorBoard::getWalls() const
     return this->state.walls;
 }
 
-int QuoridorBoard::getPathLength(int player) const
+vector<Position> QuoridorBoard::getPathLength(int player) const
 {
-    return pathLength(this->state.grid, this->state.pawns.at(player), GOAL_ROWS.at(player));
+    return pathLength(this->state.grid,this->state.pawns.at(player),GOAL_ROWS.at(player));
 }
 
 int QuoridorBoard::getCurrentPlayer() const
@@ -327,12 +327,61 @@ bool QuoridorBoard::isWallFree(const Grid &grid, Orientation o, int row, int col
     return true;
 }
 
-int QuoridorBoard::pathLength([[maybe_unused]] const Grid &grid, [[maybe_unused]] const Position &start,
-                              [[maybe_unused]] int goalRow)
+
+vector<Position> QuoridorBoard::pathLength(
+    const Grid &grid,
+    const Position &start,
+    int goalRow)
 {
-    // TODO: return the fewest steps from `start` to any cell in `goalRow`, or -1 if unreachable.
-    // Use isOpen to test a step between neighbouring cells. Pawns are ignored.
-    throw logic_error("Not implemented: QuoridorBoard::pathLength");
+    array<array<bool, 9>, 9> visited{};
+    array<array<Position, 9>, 9> parent;
+
+    queue<Position> frontier;
+
+    frontier.push(start);
+    visited.at(start.row).at(start.col) = true;
+
+    while (!frontier.empty())
+    {
+        Position cell = frontier.front();
+        frontier.pop();
+
+        if (cell.row == goalRow)
+        {
+            vector<Position> path;
+            Position current = cell;
+
+            while (!(current == start))
+            {
+                path.push_back(current);
+                current = parent.at(current.row).at(current.col);
+            }
+
+            path.push_back(start);
+            reverse(path.begin(), path.end());
+
+            return path;
+        }
+
+        for (const array<int, 2> &direction : DIRECTIONS)
+        {
+            Position next{
+                cell.row + direction.at(0),
+                cell.col + direction.at(1)
+            };
+
+            if (isOpen(grid, cell, next) &&
+                !visited.at(next.row).at(next.col))
+            {
+                visited.at(next.row).at(next.col) = true;
+                parent.at(next.row).at(next.col) = cell;
+
+                frontier.push(next);
+            }
+        }
+    }
+
+    return {};
 }
 
 void QuoridorBoard::saveState()
