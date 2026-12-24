@@ -20,7 +20,7 @@ public:
     virtual void clearWallPreview() = 0;
     virtual void showMessage(const std::string &text) = 0;
     virtual void showError(const std::string &text) = 0;
-    virtual void announceWinner(int player) = 0;
+    virtual void announceWinner(Player player) = 0;
     virtual void setInputEnabled(bool enabled) = 0;
 };
 

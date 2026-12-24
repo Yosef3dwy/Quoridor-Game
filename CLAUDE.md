@@ -8,7 +8,7 @@ Out of scope: any AI, computer-player logic or AI interface; save/load; any feat
 The only bonus feature is **undo/redo**.
 
 ## Design authority
-`docs/quoridor_class_diagram_v3.puml` is the design. Follow it **exactly**.
+`docs/quoridor_class_diagram_v4.puml` is the design. Follow it **exactly**.
 
 - **Ask the user before** adding, removing, renaming or changing any class, struct, function, member or source file not covered by the diagram or the layout below. Say what you need and why, then wait.
 - Allowed without asking: Q_OBJECT macros, defaulted destructors, lambdas, `const` qualifiers and const references, include guards, constants (sizes, colours) inside `.cpp` files, private test slots, CMake files, and the temporary controller described under "Checking the GUI".
@@ -25,7 +25,7 @@ The only bonus feature is **undo/redo**.
 ```
 CMakeLists.txt
 main.cpp
-docs/quoridor_class_diagram_v3.puml
+docs/quoridor_class_diagram_v4.puml
 Common/Types.h                  Orientation, Position, Wall
 Exceptions/QuoridorExceptions.h InvalidMoveException
 Model/QuoridorBoard.h/.cpp
@@ -73,7 +73,8 @@ bool QuoridorBoard::isWallFree(const Grid &grid, Orientation o, int row, int col
 - `IGameView` and `IViewListener` are plain C++ interfaces, not QObjects.
 
 ## Game rules
-- 9x9 board. Player 0 starts at (8,4) and must reach row 0. Player 1 starts at (0,4) and must reach row 8. Row 0 is the top.
+- 9x9 board. In code, player 0 is `Player::Bottom` and player 1 is `Player::Top`.
+- Player 0 starts at (8,4) and must reach row 0. Player 1 starts at (0,4) and must reach row 8. Row 0 is the top.
 - **Player 0 always moves first.** Against the computer, the human picks either side (`humanPlayer`).
 - Each player has 10 walls. A turn is one pawn move or one wall.
 - Pawns step one square orthogonally, never through a wall or off the board.

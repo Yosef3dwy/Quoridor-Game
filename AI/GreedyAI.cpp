@@ -14,7 +14,7 @@ Move GreedyAI::chooseMove(const QuoridorBoard &board)
         throw logic_error("No legal moves available");
     }
 
-    const int player = board.getCurrentPlayer();
+    const Player player = board.getCurrentPlayer();
 
     Move bestMove = moves.at(0);
     int bestLength = numeric_limits<int>::max();

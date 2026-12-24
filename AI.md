@@ -20,6 +20,7 @@ AI/MinimaxAI.h/.cpp
 AI/AlphaBetaAI.h/.cpp
 AI/Evaluator.h/.cpp     Evaluator
 AI/MoveGenerator.h/.cpp
+AI/WallMap.h/.cpp       WallMap
 ```
 Add a `quoridor_ai` CMake library that links the model library and uses no Qt. The app links it.
 
@@ -67,7 +68,7 @@ Put these requirements in the TODO comments:
 |---|---|
 | `MoveGenerator` | All legal pawn moves (`getValidMoves`) and walls (`canPlaceWall` over 8x8x2) |
 | `GreedyAI` | Follow the shortest path to the goal |
-| `MinimaxAI` | Plain minimax, fixed depth (at least 3). No pruning |
+| `MinimaxAI` | Plain minimax, fixed depth (at least 3). No alpha-beta pruning. Walls are limited to `WallMap::candidateWalls` |
 | `AlphaBetaAI` | Alpha-beta with iterative deepening up to `maxDepth`, move ordering, always return a legal move within `timeLimitMs`, discard an unfinished depth |
 | `Evaluator` | Score from `player`'s side using the path-length difference; higher is better |
 
@@ -78,7 +79,7 @@ TODO comments to include:
 - `createAI`: Easy is `GreedyAI`, Medium is `MinimaxAI` with depth 3, Hard is `AlphaBetaAI` with 2000 ms.
 - `isComputerTurn`: game is against the computer, not over, and the current player is not `humanPlayer`.
 - `playComputerTurn`: disable input, let the view repaint, call `chooseMove`, `applyMove`, refresh, enable input. A direct call freezes the window while the AI thinks; if it runs on another thread, ignore results that arrive after Reset or Menu.
-- `onNewGame`: create the AI, and move first if the human chose player 1.
+- `onNewGame`: create the AI, and move first if the human chose `Player::Top`.
 - `onUndo` / `onRedo`: against the computer, step until it is the human's turn again.
 
 ## Done means

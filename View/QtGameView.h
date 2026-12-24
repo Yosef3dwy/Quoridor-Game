@@ -24,7 +24,7 @@ public:
     void clearWallPreview() override;
     void showMessage(const std::string &text) override;
     void showError(const std::string &text) override;
-    void announceWinner(int player) override;
+    void announceWinner(Player player) override;
     void setInputEnabled(bool enabled) override;
 
 private:

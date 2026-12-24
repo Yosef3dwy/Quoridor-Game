@@ -3,12 +3,17 @@ title Quoridor - MVC Class Diagram (C++17 / Qt 6)
 
 skinparam classAttributeIconSize 0
 skinparam shadowing false
+skinparam linetype ortho
 hide empty members
 
 package "Common (no Qt)" {
   enum Orientation {
     Horizontal
     Vertical
+  }
+  enum Player {
+    Bottom
+    Top
   }
   class Position <<struct>> {
     +row : int
@@ -48,12 +53,12 @@ package "Model (no Qt)" {
     __ queries (all const) __
     +getValidMoves() : vector<Position>
     +canPlaceWall(o : Orientation, row : int, col : int) : bool
-    +getPawn(player : int) : Position
-    +getWallsLeft(player : int) : int
+    +getPawn(player : Player) : Position
+    +getWallsLeft(player : Player) : int
     +getWalls() : vector<Wall>
-    +getPathLength(player : int) : int
-    +getCurrentPlayer() : int
-    +getWinner() : int
+    +getPathLength(player : Player) : int
+    +getCurrentPlayer() : Player
+    +getWinner() : optional<Player>
     __ undo / redo __
     +canUndo() : bool
     +canRedo() : bool
@@ -72,7 +77,7 @@ package "Model (no Qt)" {
     +pawns : array<Position, 2>
     +wallsLeft : array<int, 2>
     +walls : vector<Wall>
-    +currentPlayer : int
+    +currentPlayer : Player
   }
 
   class InvalidMoveException {
@@ -90,14 +95,14 @@ package "View interface (no Qt)" {
   class GameSettings <<struct>> {
     +vsComputer : bool
     +difficulty : Difficulty
-    +humanPlayer : int
+    +humanPlayer : Player
   }
   class GameViewState <<struct>> {
     +pawns : array<Position, 2>
     +wallsLeft : array<int, 2>
     +walls : vector<Wall>
     +validMoves : vector<Position>
-    +currentPlayer : int
+    +currentPlayer : Player
     +canUndo : bool
     +canRedo : bool
   }
@@ -111,7 +116,7 @@ package "View interface (no Qt)" {
     +clearWallPreview() : void
     +showMessage(text : string) : void
     +showError(text : string) : void
-    +announceWinner(player : int) : void
+    +announceWinner(player : Player) : void
     +setInputEnabled(enabled : bool) : void
   }
   interface IViewListener {
@@ -134,7 +139,18 @@ package "Qt View" {
     - menu : MenuScreen*
     - game : GameScreen*
     +QtGameView(parent : QWidget*)
-    .. implements all of IGameView ..
+    .. from IGameView ..
+    +setListener(listener : IViewListener*) : void
+    +showMenu() : void
+    +showGame() : void
+    +render(state : GameViewState) : void
+    +showWallPreview(wall : Wall, legal : bool) : void
+    +clearWallPreview() : void
+    +showMessage(text : string) : void
+    +showError(text : string) : void
+    +announceWinner(player : Player) : void
+    +setInputEnabled(enabled : bool) : void
+    .. own private members ..
     - connectSignals() : void
   }
   class MenuScreen <<QWidget>> {
@@ -197,7 +213,16 @@ package "Controller (empty skeleton)" {
     - settings : GameSettings
     +GameController(model : QuoridorBoard&, view : IGameView&)
     +run() : void
-    .. implements all of IViewListener ..
+    .. from IViewListener ..
+    +onNewGame(settings : GameSettings) : void
+    +onCellClicked(cell : Position) : void
+    +onWallHovered(wall : optional<Wall>) : void
+    +onWallClicked(wall : Wall) : void
+    +onUndo() : void
+    +onRedo() : void
+    +onReset() : void
+    +onMainMenu() : void
+    .. own private members ..
     - refresh() : void
     - ai : unique_ptr<IAIPlayer>
     - createAI(difficulty : Difficulty) : unique_ptr<IAIPlayer>
@@ -211,12 +236,18 @@ package "AI (skeleton, no Qt)" {
     +~IAIPlayer()
     +chooseMove(board : const QuoridorBoard&) : Move
   }
-  class GreedyAI
+  class GreedyAI {
+    .. from IAIPlayer ..
+    +chooseMove(board : const QuoridorBoard&) : Move
+  }
   class MinimaxAI {
     - depth : int
     - evaluator : Evaluator
     +MinimaxAI(depth : int)
-    - minimax(board : const QuoridorBoard&, depth : int, player : int) : double
+    .. from IAIPlayer ..
+    +chooseMove(board : const QuoridorBoard&) : Move
+    .. own private functions ..
+    - minimax(board : const QuoridorBoard&, depth : int, player : Player) : double
   }
   class AlphaBetaAI {
     - timeLimitMs : int
@@ -224,12 +255,21 @@ package "AI (skeleton, no Qt)" {
     - evaluator : Evaluator
     - deadline : steady_clock::time_point
     +AlphaBetaAI(timeLimitMs : int, maxDepth : int)
-    - alphaBeta(board : const QuoridorBoard&, depth : int, alpha : double, beta : double, player : int) : double
+    .. from IAIPlayer ..
+    +chooseMove(board : const QuoridorBoard&) : Move
+    .. own private functions ..
+    - alphaBeta(board : const QuoridorBoard&, depth : int, alpha : double, beta : double, player : Player) : double
     - orderMoves(board : const QuoridorBoard&, moves : vector<Move>&) : void
     - isTimeUp() : bool
   }
   class Evaluator {
-    +evaluate(board : const QuoridorBoard&, player : int) : double
+    +evaluate(board : const QuoridorBoard&, player : Player) : double
+  }
+  class WallMap <<utility>> {
+    +{static} candidateWalls(board : const QuoridorBoard&) : vector<Move>
+    -{static} wallIndex(o : Orientation, row : int, col : int) : int
+    -{static} wallsCutting(path : vector<Position>) : bitset<128>
+    -{static} wallsNear(pawn : Position) : bitset<128>
   }
   class MoveGenerator <<utility>> {
     +{static} legalMoves(board : const QuoridorBoard&) : vector<Move>
@@ -269,10 +309,13 @@ AlphaBetaAI *-- Evaluator
 GreedyAI ..> MoveGenerator
 MinimaxAI ..> MoveGenerator
 AlphaBetaAI ..> MoveGenerator
+MinimaxAI ..> WallMap
+WallMap ..> QuoridorBoard : reads only
+WallMap ..> Move : returns
 
 note right of QuoridorBoard
   Cells are (row, col), 0..8. Walls are (row, col), 0..7.
-  Players are 0 and 1. getWinner() returns -1 if none.
+  Player::Bottom moves first. getWinner() is empty if none.
   Grid = array<array<bool, 19>, 19>, true = blocked
 
     cell (r, c)          -> grid[2r+1][2c+1]

@@ -93,9 +93,9 @@ void QtGameView::showError(const string &text)
     this->game->setMessage(QString::fromStdString(text), true);
 }
 
-void QtGameView::announceWinner(int player)
+void QtGameView::announceWinner(Player player)
 {
-    const QString name = player == 0 ? "Player 1 (bottom)" : "Player 2 (top)";
+    const QString name = player == Player::Bottom ? "Player 1 (bottom)" : "Player 2 (top)";
     QMessageBox::information(this, "Game over", name + " wins!");
 }
 

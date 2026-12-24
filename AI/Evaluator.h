@@ -6,7 +6,7 @@
 class Evaluator
 {
 public:
-    double evaluate(const QuoridorBoard &board, int player) const;
+    double evaluate(const QuoridorBoard &board, Player player) const;
 };
 
 #endif

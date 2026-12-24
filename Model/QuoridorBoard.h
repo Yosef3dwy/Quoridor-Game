@@ -2,6 +2,7 @@
 #define QUORIDORBOARD_H
 
 #include <array>
+#include <optional>
 #include <vector>
 
 #include "Common/Move.h"
@@ -26,12 +27,12 @@ public:
     // Queries
     std::vector<Position> getValidMoves() const;
     bool canPlaceWall(Orientation o, int row, int col) const;
-    Position getPawn(int player) const;
-    int getWallsLeft(int player) const;
+    Position getPawn(Player player) const;
+    int getWallsLeft(Player player) const;
     std::vector<Wall> getWalls() const;
-    std::vector<Position> getPathLength(int player) const;
-    int getCurrentPlayer() const;
-    int getWinner() const;
+    std::vector<Position> getPathLength(Player player) const;
+    Player getCurrentPlayer() const;
+    std::optional<Player> getWinner() const;
 
     // Undo / redo
     bool canUndo() const;
@@ -49,14 +50,14 @@ private:
         std::array<Position, 2> pawns;
         std::array<int, 2> wallsLeft;
         std::vector<Wall> walls;
-        int currentPlayer;
+        Player currentPlayer;
     };
 
     // Helpers
     static bool isOpen(const Grid &grid, const Position &from, const Position &to);
     static std::array<Position, 3> wallSlots(Orientation o, int row, int col);
     static bool isWallFree(const Grid &grid, Orientation o, int row, int col);
-    static std::vector<Position> pathLength(const Grid &grid,const Position &start,int goalRow);
+    static std::vector<Position> pathLength(const Grid &grid, const Position &start, int goalRow);
     void saveState();
 
     State state;

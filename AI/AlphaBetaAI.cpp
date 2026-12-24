@@ -16,7 +16,7 @@ Move AlphaBetaAI::chooseMove(const QuoridorBoard &board)
 {
     deadline = chrono::steady_clock::now()+ chrono::milliseconds(timeLimitMs);  // dealine time to get to before breaking 
 
-    int player = board.getCurrentPlayer(); // get whose turn 
+    Player player = board.getCurrentPlayer(); // get whose turn 
 
     vector<Move> moves = MoveGenerator::legalMoves(board); // generate all possible moves
 
@@ -72,14 +72,14 @@ Move AlphaBetaAI::chooseMove(const QuoridorBoard &board)
     return bestMove;
 }
 
-double AlphaBetaAI::alphaBeta(const QuoridorBoard &board,int depth,double alpha,double beta,int player)
+double AlphaBetaAI::alphaBeta(const QuoridorBoard &board,int depth,double alpha,double beta,Player player)
 {
     if (isTimeUp())                 // every time this function is called recursivly check the time 
         throw SearchTimeout{};
 
-    int winner = board.getWinner();      // get the winner -1 = none 
+    optional<Player> winner = board.getWinner();      // get the winner, empty = none 
 
-    if (winner != -1)                   // winner ? add a huge score to the remaining depth 
+    if (winner.has_value())                   // winner ? add a huge score to the remaining depth 
     {           
         if (winner == player)
             return 1000000 + depth;     // 1000000 + 5 > 1000000 +4
@@ -152,7 +152,7 @@ double AlphaBetaAI::alphaBeta(const QuoridorBoard &board,int depth,double alpha,
 
 void AlphaBetaAI::orderMoves(const QuoridorBoard &board, vector<Move> &moves)
 {
-    int player = board.getCurrentPlayer(); // save whose turn before making anything
+    Player player = board.getCurrentPlayer(); // save whose turn before making anything
 
     vector<pair<double, Move>> scoredMoves; // score for each expected upcoming move
 

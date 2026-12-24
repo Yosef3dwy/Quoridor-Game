@@ -18,7 +18,7 @@ struct GameSettings
 {
     bool vsComputer;
     Difficulty difficulty;
-    int humanPlayer;
+    Player humanPlayer;
 };
 
 // Everything the view needs to draw a game
@@ -28,7 +28,7 @@ struct GameViewState
     std::array<int, 2> wallsLeft;
     std::vector<Wall> walls;
     std::vector<Position> validMoves;
-    int currentPlayer;
+    Player currentPlayer;
     bool canUndo;
     bool canRedo;
 };
